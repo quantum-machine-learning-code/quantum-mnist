@@ -597,6 +597,23 @@ test_quick_scripts = check_quick_scripts
 
 
 def main() -> None:
+    from tests.test_math_invariants import (
+        test_exact_sign_flip_floor_n5_never_zero,
+        test_heisenberg_dual_2n_minus_1_rescaling,
+        test_iqp_shared_factory_disambiguates_stride2_vs_full,
+        test_local_2q_depolarizing_can_flip_sign,
+        test_qcnn_single_function_determinism_across_report_configs,
+        test_reupload_classifier_normalization_contract,
+        test_zero_host_paths_in_tracked_files,
+    )
+
+    test_local_2q_depolarizing_can_flip_sign()
+    test_iqp_shared_factory_disambiguates_stride2_vs_full()
+    test_qcnn_single_function_determinism_across_report_configs()
+    test_reupload_classifier_normalization_contract()
+    test_heisenberg_dual_2n_minus_1_rescaling()
+    test_exact_sign_flip_floor_n5_never_zero()
+    test_zero_host_paths_in_tracked_files()
     check_classifier()
     check_heads_and_controls()
     check_hybrid_and_images()
