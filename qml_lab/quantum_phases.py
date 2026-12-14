@@ -15,7 +15,10 @@
 """
 from __future__ import annotations
 
+import copy
 from functools import lru_cache
+import time
+from typing import Any
 
 import numpy as np
 import pennylane as qml
@@ -24,6 +27,9 @@ from scipy.sparse.linalg import eigsh
 import torch
 from torch import nn
 
+from .train import evaluate_accuracy
+from .utils import set_seed
+
 __all__ = [
     "cluster_ising_operators",
     "cluster_ising_ground_state",
@@ -31,6 +37,7 @@ __all__ = [
     "local_1body_features",
     "local_2body_features",
     "QCNNPhaseClassifier",
+    "train_qcnn_spt",
 ]
 
 _I2_SP = sparse.eye(2, format="csr", dtype=np.float64)
@@ -397,3 +404,71 @@ class QCNNPhaseClassifier(nn.Module):
             probs = probs.T
         preds = np.argmax(probs, axis=-1)
         return float(np.mean(preds == y_np))
+
+
+def train_qcnn_spt(
+    X_train,
+    y_train,
+    X_val,
+    y_val,
+    *,
+    n_qubits: int = 8,
+    epochs: int = 25,
+    batch_size: int = 16,
+    lr: float = 0.05,
+    seed: int = 0,
+) -> tuple[QCNNPhaseClassifier, dict[str, Any]]:
+    """Canonical single-source QCNN SPT trainer shared by Report 02 and Report 03 scripts.
+
+    Deterministically seeds both model construction (``set_seed(seed)``) and the mini-batch
+    permutation loop (``set_seed(seed)`` before epoch 1), matching Report 02's
+    ``benchmark_three_regimes.py`` baseline bit-for-bit so Report 02 and Report 03 noiseless
+    QCNN checkpoints can never drift.
+    """
+    set_seed(seed)
+    model = QCNNPhaseClassifier(n_qubits=int(n_qubits))
+    set_seed(seed)
+
+    Xtr_t = torch.as_tensor(X_train, dtype=torch.float32)
+    ytr_t = torch.as_tensor(y_train, dtype=torch.long).reshape(-1)
+    Xva_t = torch.as_tensor(X_val, dtype=torch.float32)
+    yva_t = torch.as_tensor(y_val, dtype=torch.long).reshape(-1)
+
+    opt = torch.optim.Adam(model.parameters(), lr=float(lr))
+    loss_fn = torch.nn.CrossEntropyLoss()
+
+    best_val = -1.0
+    best_state = None
+    n_samples = int(ytr_t.shape[0])
+    t0 = time.perf_counter()
+    last_loss = 0.0
+    val_curve: list[float] = []
+
+    for _ in range(1, int(epochs) + 1):
+        model.train()
+        perm = torch.randperm(n_samples)
+        running, seen = 0.0, 0
+        for start in range(0, n_samples, int(batch_size)):
+            idx = perm[start:start + int(batch_size)]
+            opt.zero_grad()
+            loss = loss_fn(model(Xtr_t[idx]), ytr_t[idx])
+            loss.backward()
+            opt.step()
+            running += float(loss.item()) * idx.numel()
+            seen += idx.numel()
+        last_loss = running / max(seen, 1)
+        va_acc = evaluate_accuracy(model, Xva_t, yva_t, batch_size=64)
+        val_curve.append(round(va_acc, 4))
+        if va_acc > best_val:
+            best_val = va_acc
+            best_state = copy.deepcopy(model.state_dict())
+
+    if best_state is not None:
+        model.load_state_dict(best_state)
+
+    return model, {
+        "best_val_acc": round(float(best_val), 4),
+        "final_train_loss": round(float(last_loss), 4),
+        "seconds": round(time.perf_counter() - t0, 2),
+        "val_acc_curve": val_curve,
+    }

@@ -807,8 +807,12 @@ class DataReuploadingFidelityClassifier(nn.Module):
     """Regime III 量子原生分类器（无经典 MLP 封装）：深度 Pérez-Salinas 重上传 + 纯 Born 规则读出。
 
     在 ``n_qubits=4``（``2^4=16 >= 10`` 类）上每层用通用 SU(2) 门 ``Rot(w*x + b)``
-    重上传 ``3*n_qubits=12`` 维特征并施加环状 CNOT 纠缠；直接取前 ``n_classes`` 个正交计算基态
-    的 Born 概率 ``p_c(x) = |<c|psi_theta(x)>|^2`` 计算对数概率 logits（0 个经典参数）。
+    重上传 ``3*n_qubits=12`` 维特征并施加环状 CNOT 纠缠；由于每层 ``in_scale`` 独立可训练，
+    每坐标的傅里叶频谱为非均匀 Minkowski 和 ``{sum_l s_l w_{l,i,k} : s_l in {-1,0,+1}}``
+    （最多 ``3^L`` 个一般不可通约频率，而非固定整数谐波 ``{-L..L}``）。
+    输出契约：截断至前 ``n_classes`` 个正交计算基态并显式重归一化得到合法类别概率
+    ``class_probs(x)``（和严格为 1），``forward(x)`` 返回规范化对数概率 ``log class_probs(x)``，
+    因此对 ``nn.NLLLoss`` 与 ``nn.CrossEntropyLoss`` 严格等价（0 个经典参数）。
     """
 
     def __init__(self, n_qubits: int = 4, n_layers: int = 4, n_classes: int = 10):
@@ -825,9 +829,14 @@ class DataReuploadingFidelityClassifier(nn.Module):
         """返回完整 ``2^n`` 维 Born 概率分布（归一化，和为 1）。"""
         return self.q(x)
 
+    def class_probs(self, x: torch.Tensor) -> torch.Tensor:
+        """截取前 ``n_classes`` 个计算基态并显式重归一化，返回和为 1 的合法类别概率。"""
+        raw = self.born_probs(x)[:, :self.n_classes].clamp_min(1e-7)
+        return raw / raw.sum(dim=-1, keepdim=True)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        probs = self.born_probs(x)[:, :self.n_classes]
-        return torch.log(probs.clamp_min(1e-7))
+        """返回严格归一化的类别对数概率 ``log P(y=c | x)``（``exp(out).sum(-1) == 1``）。"""
+        return torch.log(self.class_probs(x).clamp_min(1e-7))
 
 
 class ClassicalTrigNet(nn.Module):

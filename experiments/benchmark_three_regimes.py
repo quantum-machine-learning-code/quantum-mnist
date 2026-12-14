@@ -48,7 +48,6 @@ import time
 from typing import Any
 
 import numpy as np
-from scipy.stats import t as student_t
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier as SkMLP
 from sklearn.pipeline import make_pipeline
@@ -79,8 +78,13 @@ from qml_lab.quantum import (  # noqa: E402
     iqp_kernel_matrix,
 )
 from qml_lab.quantum_phases import (  # noqa: E402
-    QCNNPhaseClassifier,
     generate_cluster_ising_dataset,
+    train_qcnn_spt,
+)
+from qml_lab.stats import (  # noqa: E402
+    apply_holm_bonferroni as _apply_holm_bonferroni,
+    paired_test_pt as _paired_test,
+    summary_stats as _stats,
 )
 from qml_lab.train import evaluate_accuracy  # noqa: E402
 from qml_lab.utils import ensure_dir, set_seed  # noqa: E402
@@ -516,8 +520,8 @@ def _run_seed_worker(task: tuple[int, dict]) -> dict:
     concentration_curve: dict[str, dict[str, float]] = {}
 
     for alpha in alphas:
-        s_tr = iqp_feature_states(X6_tr, iqp_q, alpha=alpha, reps=2)
-        s_va = iqp_feature_states(X6_va, iqp_q, alpha=alpha, reps=2)
+        s_tr = iqp_feature_states(X6_tr, iqp_q, alpha=alpha, reps=2, entanglement="stride2")
+        s_va = iqp_feature_states(X6_va, iqp_q, alpha=alpha, reps=2, entanglement="stride2")
         K_tr = iqp_kernel_matrix(s_tr, s_tr)
         K_va = iqp_kernel_matrix(s_va, s_tr)
         offdiag = float(K_tr[~np.eye(len(K_tr), dtype=bool)].mean())
@@ -537,11 +541,12 @@ def _run_seed_worker(task: tuple[int, dict]) -> dict:
 
     sel_alpha, sel_c = best_iqp_cfg
     s_tr_best, K_tr_best = best_iqp_states
-    s_te_best = iqp_feature_states(X6_te, iqp_q, alpha=sel_alpha, reps=2)
+    s_te_best = iqp_feature_states(X6_te, iqp_q, alpha=sel_alpha, reps=2, entanglement="stride2")
     K_te_best = iqp_kernel_matrix(s_te_best, s_tr_best)
     iqp_te_acc = float(SVC(kernel="precomputed", C=sel_c).fit(K_tr_best, y_tr).score(K_te_best, y_te))
     track_a["qnative_iqp_kernel"] = {
         "regime": "III_quantum_native",
+        "iqp_entanglement": "stride2",
         "test_acc": round(iqp_te_acc, 4),
         "val_acc": round(best_iqp_val, 4),
         "selected_alpha": sel_alpha,
@@ -606,14 +611,12 @@ def _run_seed_worker(task: tuple[int, dict]) -> dict:
     track_b: dict[str, dict[str, Any]] = {}
 
     # ---- Regime III: True Cong-et-al. QCNN (0 classical MLP params, 1 QWC basis) ----
-    set_seed(seed)
-    m_qcnn = QCNNPhaseClassifier(n_qubits=q_n)
+    m_qcnn, res_qcnn = train_qcnn_spt(
+        ds["states"]["X_train"], sy_tr, ds["states"]["X_val"], sy_va,
+        n_qubits=q_n, epochs=cfg["epochs_qcnn"], batch_size=16, lr=0.05, seed=seed,
+    )
     pb_qcnn = parameter_breakdown(m_qcnn)
     assert pb_qcnn["classical_wrapper_params"] == 0, "QCNN must have 0 classical MLP params"
-    res_qcnn, _ = _train_val_select(
-        m_qcnn, ds["states"]["X_train"], sy_tr, ds["states"]["X_val"], sy_va,
-        epochs=cfg["epochs_qcnn"], batch_size=16, lr=0.05, seed=seed,
-    )
     qcnn_te = evaluate_accuracy(m_qcnn, ds["states"]["X_test"], sy_te)
     qcnn_sh200 = m_qcnn.evaluate_finite_shots(ds["states"]["X_test"], sy_te, shots=200, seed=300 + seed)
     qcnn_sh1000 = m_qcnn.evaluate_finite_shots(ds["states"]["X_test"], sy_te, shots=1000, seed=400 + seed)
@@ -694,59 +697,6 @@ def _run_seed_worker(task: tuple[int, dict]) -> dict:
         "spt_meta": ds["meta"],
         "seed_seconds": round(time.perf_counter() - t_seed, 2),
     }
-
-
-def _stats(vals: list[float]) -> dict:
-    a = np.asarray(vals, dtype=float)
-    return {
-        "mean": round(float(a.mean()), 4),
-        "std": round(float(a.std(ddof=1)) if a.size > 1 else 0.0, 4),
-        "min": round(float(a.min()), 4),
-        "max": round(float(a.max()), 4),
-        "values": [round(float(v), 4) for v in a],
-        "n": int(a.size),
-    }
-
-
-def _paired_test(a_vals: list[float], b_vals: list[float]) -> dict:
-    d = (np.asarray(a_vals, dtype=float) - np.asarray(b_vals, dtype=float)) * 100.0
-    n = d.size
-    mean = float(d.mean())
-    sd = float(d.std(ddof=1)) if n > 1 else 0.0
-    if n > 1 and sd > 0.0:
-        se = sd / np.sqrt(n)
-        t_stat = mean / se
-        crit = float(student_t.ppf(0.975, n - 1))
-        half = crit * se
-        p_val = float(2.0 * student_t.sf(abs(t_stat), n - 1))
-    else:
-        t_stat = 0.0
-        half = 0.0
-        p_val = 1.0 if mean == 0.0 else 0.0
-    return {
-        "mean_pt": round(mean, 2),
-        "std_pt": round(sd, 2),
-        "ci95_pt": [round(mean - half, 2), round(mean + half, 2)],
-        "t_stat": round(t_stat, 3),
-        "p_value": round(p_val, 6),
-        "n_positive": int(np.sum(d > 0)),
-        "per_seed_pt": [round(float(v), 2) for v in d],
-    }
-
-
-def _apply_holm_bonferroni(tests: dict[str, dict]) -> dict[str, dict]:
-    """对所有规划配对检验施加 Holm-Bonferroni 校正，附加 p_holm 与 holm_significant。"""
-    keys = list(tests.keys())
-    m = len(keys)
-    order = sorted(range(m), key=lambda i: tests[keys[i]]["p_value"])
-    running_max = 0.0
-    for rank, idx in enumerate(order):
-        k = keys[idx]
-        adj = min(1.0, tests[k]["p_value"] * (m - rank))
-        running_max = max(running_max, adj)
-        tests[k]["p_holm"] = round(float(running_max), 6)
-        tests[k]["holm_significant"] = bool(running_max < 0.05)
-    return tests
 
 
 def parse_args() -> argparse.Namespace:
@@ -881,7 +831,8 @@ def main() -> int:
             "disjoint_train_val_test": True,
             "zero_test_peeking": True,
             "unified_seed_semantics": "All models (neural, VQC, kernel, QCNN) share identical independent stratified Train/Val/Test split per seed",
-            "multiple_testing_correction": "Holm-Bonferroni (two-sided paired Student-t, alpha=0.05)",
+            "multiple_testing_correction": "Holm-Bonferroni (two-sided paired Student-t + exact sign-flip permutation, alpha=0.05)",
+            "iqp_entanglement_variant": "stride2 (12 edges/rep, 24 logical 2Q gates at n=6, reps=2)",
             "qwc_verification": {
                 "amp10_40d_qwc_groups": count_qwc_groups(args.amp_qubits, OBS_AMP),
                 "amp10_165d_qwc_groups": count_qwc_groups(10, "z+x+y+zzall+xxall+yyall"),

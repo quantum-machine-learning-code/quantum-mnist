@@ -44,6 +44,7 @@ from qml_lab.data import load_mnist_images, load_mnist_raw  # noqa: E402
 from qml_lab.models import (  # noqa: E402
     AmplitudeVQCClassifier, CNNClassifier, HybridCNNClassifier,
 )
+from qml_lab.stats import summary_stats as _stats  # noqa: E402
 from qml_lab.train import train_classifier  # noqa: E402
 from qml_lab.utils import count_parameters, ensure_dir, set_seed  # noqa: E402
 
@@ -219,14 +220,6 @@ def pixel_probe(d: dict, args) -> dict:
         clf.fit(X, d["y"])
         out[name] = round(float(clf.score(Xt, d["yt"])), 4)
     return out
-
-
-def _stats(values) -> dict:
-    a = np.asarray(values, dtype=float)
-    return {"mean": round(float(a.mean()), 4),
-            "std": round(float(a.std(ddof=1)) if a.size > 1 else 0.0, 4),
-            "min": round(float(a.min()), 4), "max": round(float(a.max()), 4),
-            "values": [round(float(v), 4) for v in a], "n": int(a.size)}
 
 
 def make_figures(groups_out: dict, curves: dict, out_dir: Path, args) -> list[str]:

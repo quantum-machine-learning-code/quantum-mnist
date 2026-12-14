@@ -55,6 +55,8 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from qml_lab.stats import paired_test_pt, summary_stats as _stats  # noqa: E402
+
 from qml_lab.data import load_mnist_images, load_mnist_raw  # noqa: E402
 from qml_lab.models import (  # noqa: E402
     CNNClassifier, MLPClassifier, RichVQCClassifier,
@@ -298,26 +300,9 @@ def run_task(task: tuple) -> dict:
     }
 
 
-def _stats(values) -> dict:
-    a = np.asarray(values, dtype=float)
-    return {"mean": round(float(a.mean()), 4),
-            "std": round(float(a.std(ddof=1)) if a.size > 1 else 0.0, 4),
-            "min": round(float(a.min()), 4), "max": round(float(a.max()), 4),
-            "values": [round(float(v), 4) for v in a], "n": int(a.size)}
-
-
 def _paired(a: dict, b: dict, seeds: list[int]) -> dict:
-    from scipy.stats import t
-    d = np.asarray([a["final_acc"]["values"][i] - b["final_acc"]["values"][i]
-                    for i in range(len(seeds))], dtype=float) * 100.0
-    mean = float(d.mean())
-    sd = float(d.std(ddof=1)) if len(d) > 1 else 0.0
-    half = (float(t.ppf(0.975, len(d) - 1)) * sd / np.sqrt(len(d))
-            if len(d) > 1 else 0.0)
-    return {"mean_pt": round(mean, 2), "std_pt": round(sd, 2),
-            "ci95_pt": [round(mean - half, 2), round(mean + half, 2)],
-            "ci_includes_zero": bool(mean - half <= 0 <= mean + half),
-            "per_seed_pt": [round(float(v), 2) for v in d]}
+    n = len(seeds)
+    return paired_test_pt(a["final_acc"]["values"][:n], b["final_acc"]["values"][:n])
 
 
 def make_figures(groups_out: dict, curves: dict, out_dir: Path,

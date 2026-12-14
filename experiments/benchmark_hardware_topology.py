@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-import copy
 import json
 import multiprocessing as mp
 import os
@@ -34,7 +33,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.stats import t as student_t
 from sklearn.svm import SVC
 import torch
 
@@ -59,74 +57,18 @@ from qml_lab.hardware_topology import (  # noqa: E402
     route_circuit_to_topology,
     topology_stats,
 )
+from qml_lab.quantum import iqp_feature_states, iqp_kernel_matrix  # noqa: E402
 from qml_lab.quantum_phases import (  # noqa: E402
-    QCNNPhaseClassifier,
     generate_cluster_ising_dataset,
+    train_qcnn_spt,
 )
-from qml_lab.train import evaluate_accuracy  # noqa: E402
-from qml_lab.utils import ensure_dir, set_seed  # noqa: E402
-
-
-def _stats(vals: list[float]) -> dict[str, Any]:
-    arr = np.asarray(vals, dtype=float)
-    return {
-        "mean": round(float(arr.mean()), 4),
-        "std": round(float(arr.std(ddof=1)) if arr.size > 1 else 0.0, 4),
-        "min": round(float(arr.min()), 4),
-        "max": round(float(arr.max()), 4),
-        "values": [round(float(v), 4) for v in arr],
-        "n": int(arr.size),
-    }
-
-
-def _stats_prec(vals: list[float], digits: int = 6) -> dict[str, Any]:
-    arr = np.asarray(vals, dtype=float)
-    return {
-        "mean": round(float(arr.mean()), digits),
-        "std": round(float(arr.std(ddof=1)) if arr.size > 1 else 0.0, digits),
-        "values": [round(float(v), digits) for v in arr],
-        "n": int(arr.size),
-    }
-
-
-def _paired_test(a_vals: list[float], b_vals: list[float]) -> dict[str, Any]:
-    diff = (np.asarray(a_vals, dtype=float) - np.asarray(b_vals, dtype=float)) * 100.0
-    n = diff.size
-    mean = float(diff.mean())
-    sd = float(diff.std(ddof=1)) if n > 1 else 0.0
-    if n > 1 and sd > 0.0:
-        se = sd / np.sqrt(n)
-        t_stat = mean / se
-        crit = float(student_t.ppf(0.975, n - 1))
-        half = crit * se
-        p_val = float(2.0 * student_t.sf(abs(t_stat), n - 1))
-    else:
-        t_stat = 0.0
-        half = 0.0
-        p_val = 1.0 if abs(mean) < 1e-12 else 0.0
-    return {
-        "mean_pt": round(mean, 2),
-        "std_pt": round(sd, 2),
-        "ci95_pt": [round(mean - half, 2), round(mean + half, 2)],
-        "t_stat": round(t_stat, 3),
-        "p_value": round(p_val, 6),
-        "n_positive": int(np.sum(diff > 0)),
-        "per_seed_pt": [round(float(v), 2) for v in diff],
-    }
-
-
-def _apply_holm_bonferroni(tests: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    keys = list(tests.keys())
-    m = len(keys)
-    order = sorted(range(m), key=lambda idx: tests[keys[idx]]["p_value"])
-    running_max = 0.0
-    for rank, idx in enumerate(order):
-        key = keys[idx]
-        adj = min(1.0, tests[key]["p_value"] * (m - rank))
-        running_max = max(running_max, adj)
-        tests[key]["p_holm"] = round(float(running_max), 6)
-        tests[key]["holm_significant"] = bool(running_max < 0.05)
-    return tests
+from qml_lab.stats import (  # noqa: E402
+    apply_holm_bonferroni as _apply_holm_bonferroni,
+    paired_test_pt as _paired_test,
+    summary_stats as _stats,
+    summary_stats_prec as _stats_prec,
+)
+from qml_lab.utils import ensure_dir  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -140,7 +82,10 @@ def run_routing_overhead_benchmark(quick: bool = False) -> dict[str, Any]:
         specs = {
             "vqc_amp": (4, extract_vqc_amp_gates(4, 1)),
             "patch_vqc": (4, extract_patch_vqc_gates(4, 1)),
-            "qnative_iqp_kernel": (4, extract_iqp_kernel_gates(4, 2, alpha=0.25, x=rng.uniform(-1, 1, 4))),
+            "qnative_iqp_kernel": (
+                4,
+                extract_iqp_kernel_gates(4, 2, alpha=0.25, x=rng.uniform(-1, 1, 4), entanglement="full"),
+            ),
             "qcnn_spt": (4, extract_qcnn_spt_gates(4)),
             "qft_8": (4, extract_qft_gates(4)),
         }
@@ -149,7 +94,10 @@ def run_routing_overhead_benchmark(quick: bool = False) -> dict[str, Any]:
         specs = {
             "vqc_amp": (10, extract_vqc_amp_gates(10, 2)),
             "patch_vqc": (8, extract_patch_vqc_gates(8, 2)),
-            "qnative_iqp_kernel": (6, extract_iqp_kernel_gates(6, 2, alpha=0.25, x=rng.uniform(-1, 1, 6))),
+            "qnative_iqp_kernel": (
+                6,
+                extract_iqp_kernel_gates(6, 2, alpha=0.25, x=rng.uniform(-1, 1, 6), entanglement="full"),
+            ),
             "qcnn_spt": (8, extract_qcnn_spt_gates(8)),
             "qft_8": (8, extract_qft_gates(8)),
         }
@@ -227,33 +175,11 @@ def _qcnn_seed_worker(task: tuple[int, dict[str, Any]]) -> dict[str, Any]:
     X_tr, X_va, X_te = ds["states"]["X_train"], ds["states"]["X_val"], ds["states"]["X_test"]
     y_tr, y_va, y_te = ds["y_train"], ds["y_val"], ds["y_test"]
 
-    set_seed(seed)
-    model = QCNNPhaseClassifier(n_qubits=n_q)
-    Xtr_t = torch.as_tensor(X_tr, dtype=torch.float32)
-    ytr_t = torch.as_tensor(y_tr, dtype=torch.long)
-    Xva_t = torch.as_tensor(X_va, dtype=torch.float32)
-    yva_t = torch.as_tensor(y_va, dtype=torch.long)
-    opt = torch.optim.Adam(model.parameters(), lr=0.05)
-    loss_fn = torch.nn.CrossEntropyLoss()
-
-    best_val = -1.0
-    best_state = None
-    n_samples = len(y_tr)
-    for _ in range(int(cfg["epochs_qcnn"])):
-        model.train()
-        perm = torch.randperm(n_samples)
-        for start in range(0, n_samples, 16):
-            idx = perm[start:start + 16]
-            opt.zero_grad()
-            loss = loss_fn(model(Xtr_t[idx]), ytr_t[idx])
-            loss.backward()
-            opt.step()
-        va_acc = evaluate_accuracy(model, Xva_t, yva_t, batch_size=64)
-        if va_acc > best_val:
-            best_val = va_acc
-            best_state = copy.deepcopy(model.state_dict())
-    if best_state is not None:
-        model.load_state_dict(best_state)
+    model, tr_res = train_qcnn_spt(
+        X_tr, y_tr, X_va, y_va,
+        n_qubits=n_q, epochs=int(cfg["epochs_qcnn"]), batch_size=16, lr=0.05, seed=seed,
+    )
+    best_val = tr_res["best_val_acc"]
 
     # default.qubit 无噪参考准确率
     qubit_probs = model.born_probs(torch.as_tensor(X_te, dtype=torch.float32)).detach().cpu().numpy()
@@ -332,41 +258,25 @@ def _prepare_iqp_seed_data(seed: int, cfg: dict[str, Any]) -> dict[str, Any]:
     X_tr, X_va, X_te = pca_d["X_train"], pca_d["X_val"], pca_d["X_test"]
     y_tr, y_va, y_te = tvt["y_train"], tvt["y_val"], tvt["y_test"]
 
-    # 使用无噪 all_to_all default.qubit 状态向量在 Val 上选 (alpha, C)
-    import pennylane as qml
-
-    dev = qml.device("default.qubit", wires=n_q)
-    pairs = [(i, j) for i in range(n_q) for j in range(i + 1, n_q)]
-
-    @qml.qnode(dev)
-    def _iqp_clean_state(x_batch, alpha_val):
-        for _ in range(2):
-            for wire in range(n_q):
-                qml.Hadamard(wires=wire)
-                qml.RZ(alpha_val * x_batch[..., wire], wires=wire)
-            for i, j in pairs:
-                phi = (alpha_val ** 2) * (np.pi - x_batch[..., i]) * (np.pi - x_batch[..., j])
-                qml.IsingZZ(phi, wires=[i, j])
-        return qml.state()
-
+    # 使用共享 IQP 工厂（entanglement="full"：15 边/rep = 30 逻辑 2Q 门）在无噪 Val 上选 (alpha, C)
     alphas = (0.20, 0.30) if cfg["quick"] else (0.15, 0.25, 0.35, 0.50)
     c_grid = (1.0, 10.0) if cfg["quick"] else (1.0, 5.0, 10.0, 20.0)
     best_val, best_alpha, best_c = -1.0, 0.25, 10.0
     for alpha in alphas:
-        st_tr = np.asarray(_iqp_clean_state(X_tr.astype(np.float64), alpha), dtype=np.complex128)
-        st_va = np.asarray(_iqp_clean_state(X_va.astype(np.float64), alpha), dtype=np.complex128)
-        K_tr = np.real((st_tr @ st_tr.conj().T) * (st_tr @ st_tr.conj().T).conj())
-        K_va = np.real((st_va @ st_tr.conj().T) * (st_va @ st_tr.conj().T).conj())
+        st_tr = iqp_feature_states(X_tr, n_q, alpha=alpha, reps=2, entanglement="full")
+        st_va = iqp_feature_states(X_va, n_q, alpha=alpha, reps=2, entanglement="full")
+        K_tr = iqp_kernel_matrix(st_tr, st_tr)
+        K_va = iqp_kernel_matrix(st_va, st_tr)
         for c_val in c_grid:
             acc = float(SVC(kernel="precomputed", C=c_val).fit(K_tr, y_tr).score(K_va, y_va))
             if acc > best_val:
                 best_val, best_alpha, best_c = acc, float(alpha), float(c_val)
 
     # 计算精确无噪参考 K_tr_clean 与 K_te_clean
-    st_tr_best = np.asarray(_iqp_clean_state(X_tr.astype(np.float64), best_alpha), dtype=np.complex128)
-    st_te_best = np.asarray(_iqp_clean_state(X_te.astype(np.float64), best_alpha), dtype=np.complex128)
-    K_tr_clean = np.real((st_tr_best @ st_tr_best.conj().T) * (st_tr_best @ st_tr_best.conj().T).conj())
-    K_te_clean = np.real((st_te_best @ st_tr_best.conj().T) * (st_te_best @ st_tr_best.conj().T).conj())
+    st_tr_best = iqp_feature_states(X_tr, n_q, alpha=best_alpha, reps=2, entanglement="full")
+    st_te_best = iqp_feature_states(X_te, n_q, alpha=best_alpha, reps=2, entanglement="full")
+    K_tr_clean = iqp_kernel_matrix(st_tr_best, st_tr_best)
+    K_te_clean = iqp_kernel_matrix(st_te_best, st_tr_best)
     clean_test_acc = float(SVC(kernel="precomputed", C=best_c).fit(K_tr_clean, y_tr).score(K_te_clean, y_te))
 
     return {
@@ -401,7 +311,7 @@ def _iqp_eval_worker(task: dict[str, Any]) -> dict[str, Any]:
     K_tr_clean = task["K_tr_clean"]
 
     graph = build_coupling_graph(topo, n_q)
-    sym_gates = extract_iqp_kernel_gates(n_qubits=n_q, reps=2, alpha=alpha, x=None, full_entanglement=True)
+    sym_gates = extract_iqp_kernel_gates(n_qubits=n_q, reps=2, alpha=alpha, x=None, entanglement="full")
     routed = route_circuit_to_topology(sym_gates, graph, n_q)
 
     X_all = np.concatenate([X_tr, X_te], axis=0)
@@ -896,15 +806,18 @@ def main() -> int:
                 "after every physical 2Q gate (including all 3 CNOTs per inserted SWAP) "
                 "+ optional BitFlip(p_ro) readout ablation"
             ),
+            "iqp_entanglement_variant": "full (all-to-all: 15 edges/rep, 30 logical 2Q gates at n=6, reps=2; distinct from Report 01 stride2 12-edge/24-2Q variant)",
             "iqp_kernel_definition": (
                 "Exact Hilbert-Schmidt overlap Tr(rho(x) rho(x')) on default.mixed density matrices "
-                "(exact match to |<psi(x)|psi(x')>|^2 at p_2q=0; guaranteed PSD)"
+                "(exact match to |<psi(x)|psi(x')>|^2 at p_2q=0; guaranteed PSD; matches physical "
+                "SWAP-test on independent preparations, or compute-uncompute only under self-adjoint "
+                "noise placed before inverse gates on the uncompute half)"
             ),
             "qcnn_mixed_equivalence": (
-                "Exact Heisenberg-picture POVM propagation on default.mixed "
-                "(verified <1e-10 vs forward per-state default.mixed)"
+                "Exact Heisenberg-picture POVM propagation on default.mixed with 2^(n-1) rescaling "
+                "(verified <1e-10 vs forward per-state default.mixed); uses canonical train_qcnn_spt()"
             ),
-            "multiple_testing_correction": "Holm-Bonferroni (two-sided paired Student-t, alpha=0.05)",
+            "multiple_testing_correction": "Holm-Bonferroni (two-sided paired Student-t + exact sign-flip permutation, alpha=0.05)",
         },
         "config": cfg,
         "part_a_routing": part_a,

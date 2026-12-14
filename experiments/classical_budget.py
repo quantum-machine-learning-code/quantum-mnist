@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT))
 
 from qml_lab.data import load_mnist_images, load_mnist_raw  # noqa: E402
 from qml_lab.models import CNNClassifier, MLPClassifier  # noqa: E402
+from qml_lab.stats import summary_stats as _stats  # noqa: E402
 from qml_lab.train import train_classifier  # noqa: E402
 from qml_lab.utils import count_parameters, set_seed  # noqa: E402
 
@@ -62,14 +63,6 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--archive", type=str, default="docs/budget_metrics.json")
     p.add_argument("--quick", action="store_true", help="离线极小自检，不覆盖 docs/ 正式归档")
     return p.parse_args()
-
-
-def _stats(values) -> dict:
-    a = np.asarray(values, dtype=float)
-    return {"mean": round(float(a.mean()), 4),
-            "std": round(float(a.std(ddof=1)) if a.size > 1 else 0.0, 4),
-            "min": round(float(a.min()), 4), "max": round(float(a.max()), 4),
-            "values": [round(float(v), 4) for v in a], "n": int(a.size)}
 
 
 def main() -> None:

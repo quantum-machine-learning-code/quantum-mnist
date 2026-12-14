@@ -53,6 +53,7 @@ from qml_lab.data import load_mnist, load_mnist_images, load_mnist_raw  # noqa: 
 from qml_lab.models import (  # noqa: E402
     CNNClassifier, HybridRichClassifier, MLPClassifier, RichVQCClassifier,
 )
+from qml_lab.stats import paired_test_pt, summary_stats as _stats  # noqa: E402
 from qml_lab.quantum import n_readout  # noqa: E402
 from qml_lab.train import train_classifier  # noqa: E402
 from qml_lab.utils import count_parameters, ensure_dir, set_seed  # noqa: E402
@@ -246,26 +247,10 @@ def pixel_probe(d: dict) -> dict:
     return out
 
 
-def _stats(values) -> dict:
-    a = np.asarray(values, dtype=float)
-    return {"mean": round(float(a.mean()), 4),
-            "std": round(float(a.std(ddof=1)) if a.size > 1 else 0.0, 4),
-            "min": round(float(a.min()), 4), "max": round(float(a.max()), 4),
-            "values": [round(float(v), 4) for v in a], "n": int(a.size)}
-
-
 def _paired(a: dict, b: dict, seeds: list[int]) -> dict:
-    """配对差值（单位：百分点）与 t 分布 95% CI。"""
-    from scipy.stats import t
-    d = np.asarray([a["final_acc"]["values"][i] - b["final_acc"]["values"][i]
-                    for i in range(len(seeds))], dtype=float) * 100.0
-    mean, sd = float(d.mean()), float(d.std(ddof=1)) if len(d) > 1 else 0.0
-    half = (float(t.ppf(0.975, len(d) - 1)) * sd / np.sqrt(len(d))
-            if len(d) > 1 else 0.0)
-    return {"mean_pt": round(mean, 2), "std_pt": round(sd, 2),
-            "ci95_pt": [round(mean - half, 2), round(mean + half, 2)],
-            "ci_includes_zero": bool(mean - half <= 0 <= mean + half),
-            "per_seed_pt": [round(float(v), 2) for v in d]}
+    """配对差值（单位：百分点）与 t 分布 95% CI（委托 qml_lab.stats.paired_test_pt）。"""
+    n = len(seeds)
+    return paired_test_pt(a["final_acc"]["values"][:n], b["final_acc"]["values"][:n])
 
 
 def make_figures(groups_out: dict, curves: dict, probes: dict,

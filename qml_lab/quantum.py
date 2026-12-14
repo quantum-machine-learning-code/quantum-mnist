@@ -347,16 +347,45 @@ def evaluate_rich_layer_shots(
     return torch.cat(chunks, dim=0).to(torch.float32)
 
 
+def iqp_entanglement_pairs(
+    n_qubits: int,
+    entanglement: str = "stride2",
+) -> list[tuple[int, int]]:
+    """共享 IQP 纠缠边工厂：显式区分 ``stride2``（近邻+跨2）与 ``full``（全连接）。
+
+    * ``"stride2"``：近邻环 ``(i, (i+1)%n)`` 加跨 2 边 ``(i, (i+2)%n)``（去重；``n=6`` 为 12 条边 / rep）；
+    * ``"full"``：全部无序对 ``(i, j)``（``0 <= i < j < n``；``n=6`` 为 15 条边 / rep）。
+    """
+    mode = str(entanglement).strip().lower()
+    if mode == "full":
+        return [(i, j) for i in range(n_qubits) for j in range(i + 1, n_qubits)]
+    if mode == "stride2":
+        raw = [(i, (i + 1) % n_qubits) for i in range(n_qubits)]
+        if n_qubits >= 4:
+            raw.extend((i, (i + 2) % n_qubits) for i in range(n_qubits))
+        seen: set[tuple[int, int]] = set()
+        uniq_pairs: list[tuple[int, int]] = []
+        for a, b in raw:
+            edge = (min(a, b), max(a, b))
+            if edge[0] != edge[1] and edge not in seen:
+                seen.add(edge)
+                uniq_pairs.append(edge)
+        return uniq_pairs
+    raise ValueError(f"未知 IQP entanglement 规格 {entanglement!r}，可选 'stride2' / 'full'")
+
+
 def iqp_feature_states(
     X,
     n_qubits: int,
     alpha: float = 0.5,
     reps: int = 2,
+    entanglement: str = "stride2",
 ) -> "torch.Tensor":
     """用真实 PennyLane 纠缠 IQP / ZZFeatureMap 线路计算态向量矩阵 ``(N, 2**n_qubits)``。
 
     每层依次施加 ``H``、``RZ(alpha * x_i)`` 与数据相关的两体纠缠相位
-    ``IsingZZ(alpha^2 * (pi - x_i) * (pi - x_j))``（近邻环 + 跨 2 连接），
+    ``IsingZZ(alpha^2 * (pi - x_i) * (pi - x_j))``，边集由共享工厂
+    :func:`iqp_entanglement_pairs` 显式指定（``"stride2"`` = 12 边/rep，``"full"`` = 15 边/rep）。
     在 ``reps >= 2`` 时形成非可分离纠缠态，不存在简单的经典闭合多项式或乘积核公式。
     """
     import numpy as np
@@ -366,17 +395,7 @@ def iqp_feature_states(
         raise ValueError(f"IQP 特征维 {X_np.shape[1]} 必须等于 n_qubits={n_qubits}")
 
     dev = qml.device("default.qubit", wires=n_qubits)
-    pairs = [(i, (i + 1) % n_qubits) for i in range(n_qubits)]
-    if n_qubits >= 4:
-        pairs.extend((i, (i + 2) % n_qubits) for i in range(n_qubits))
-    # 去重并保持稳定顺序
-    seen = set()
-    uniq_pairs = []
-    for a, b in pairs:
-        e = (min(a, b), max(a, b))
-        if e[0] != e[1] and e not in seen:
-            seen.add(e)
-            uniq_pairs.append(e)
+    uniq_pairs = iqp_entanglement_pairs(n_qubits, entanglement=entanglement)
 
     @qml.qnode(dev)
     def _state_circ(x):

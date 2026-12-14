@@ -53,6 +53,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from qml_lab.stats import paired_test_pt as _paired, summary_stats as _stats  # noqa: E402
+
 from qml_lab.data import load_mnist, load_mnist_images, load_mnist_raw  # noqa: E402
 from qml_lab.models import (  # noqa: E402
     CNNClassifier,
@@ -364,35 +366,6 @@ def evaluate_quantum_kernels(cfg: dict, seeds: list[int]) -> dict:
             "per_seed": per_seed[k],
         }
     return summary
-
-
-def _stats(values: list[float]) -> dict:
-    a = np.asarray(values, dtype=float)
-    return {
-        "mean": round(float(a.mean()), 4),
-        "std": round(float(a.std(ddof=1)) if a.size > 1 else 0.0, 4),
-        "min": round(float(a.min()), 4),
-        "max": round(float(a.max()), 4),
-        "values": [round(float(v), 4) for v in a],
-        "n": int(a.size),
-    }
-
-
-def _paired(a_vals: list[float], b_vals: list[float]) -> dict:
-    from scipy.stats import t
-
-    d = (np.asarray(a_vals, dtype=float) - np.asarray(b_vals, dtype=float)) * 100.0
-    mean = float(d.mean())
-    sd = float(d.std(ddof=1)) if d.size > 1 else 0.0
-    half = float(t.ppf(0.975, d.size - 1)) * sd / np.sqrt(d.size) if d.size > 1 else 0.0
-    return {
-        "mean_pt": round(mean, 2),
-        "std_pt": round(sd, 2),
-        "ci95_pt": [round(mean - half, 2), round(mean + half, 2)],
-        "ci_includes_zero": bool(mean - half <= 0.0 <= mean + half),
-        "n_positive": int(np.sum(d > 0)),
-        "per_seed_pt": [round(float(v), 2) for v in d],
-    }
 
 
 def make_figure(groups_out: dict, kernels_out: dict, fig_path: Path) -> str:

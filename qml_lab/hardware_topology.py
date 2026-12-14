@@ -239,27 +239,35 @@ def extract_iqp_kernel_gates(
     reps: int = 2,
     alpha: float = 0.25,
     x: np.ndarray | None = None,
-    full_entanglement: bool = True,
+    full_entanglement: bool | None = None,
+    entanglement: str | None = None,
 ) -> list[GateOp]:
-    """提取 ``qnative_iqp_kernel``（默认 n=6, 2-rep 全连接 ZZFeatureMap）门序列。
+    """提取 IQP / ZZFeatureMap 门序列（复用共享工厂 :func:`qml_lab.quantum.iqp_entanglement_pairs`）。
+
+    显式区分两套结构不同的 IQP 变体：
+    * ``entanglement="full"``（默认，等价 ``full_entanglement=True``）：全连接 ZZ（``n=6, reps=2`` 共 15 边/rep = 30 逻辑 2Q 门，Report 03 拓扑基准）；
+    * ``entanglement="stride2"``（等价 ``full_entanglement=False``）：近邻+跨2 ZZ（``n=6, reps=2`` 共 12 边/rep = 24 逻辑 2Q 门，Report 01 基准）。
 
     当 ``x=None`` 时，参数留空并以 ``logical_wires`` 标记数据依赖，便于一次路由后对任意批量样本
     在 PennyLane ``default.mixed`` 上直接向量化执行。
     """
-    x_arr = None if x is None else np.asarray(x, dtype=np.float64).reshape(-1)
-    if full_entanglement:
-        pairs = [(i, j) for i in range(n_qubits) for j in range(i + 1, n_qubits)]
+    from .quantum import iqp_entanglement_pairs
+
+    if entanglement is not None and full_entanglement is not None:
+        expected = "full" if full_entanglement else "stride2"
+        if str(entanglement).strip().lower() != expected:
+            raise ValueError(
+                f"参数冲突: entanglement={entanglement!r} 与 full_entanglement={full_entanglement!r} 不一致"
+            )
+    if entanglement is not None:
+        mode = str(entanglement).strip().lower()
+    elif full_entanglement is not None:
+        mode = "full" if full_entanglement else "stride2"
     else:
-        seen = set()
-        pairs = []
-        raw = [(i, (i + 1) % n_qubits) for i in range(n_qubits)]
-        if n_qubits >= 4:
-            raw.extend((i, (i + 2) % n_qubits) for i in range(n_qubits))
-        for a, b in raw:
-            edge = (min(a, b), max(a, b))
-            if edge[0] != edge[1] and edge not in seen:
-                seen.add(edge)
-                pairs.append(edge)
+        mode = "full"
+
+    x_arr = None if x is None else np.asarray(x, dtype=np.float64).reshape(-1)
+    pairs = iqp_entanglement_pairs(n_qubits, entanglement=mode)
 
     gates: list[GateOp] = []
     for _ in range(reps):
@@ -875,8 +883,9 @@ def evaluate_routed_qcnn_mixed(
 
     由于所有酉门与去极化/比特翻转 Pauli 信道均为线性 CPTP 映射且噪声信道严格自伴
     （``D_p^dagger = D_p``, ``B_p^dagger = B_p``），对固定路由线路在 ``default.mixed`` 上
-    以合法密度矩阵 ``rho_seed = |0><0|_{final_wire} x I / 2^(n-1)`` 反向传播一次即可获得
-    精确含噪 POVM 算符 ``E_0 = E^dagger(|0><0| x I)``，进而一次性计算全部输入态的精确
+    以合法归一化密度矩阵 ``rho_seed = (|0><0|_{final_wire} x I) / 2^(n-1)`` 反向传播一次，
+    再乘以缩放因子 ``2^(n-1)`` 即可获得精确含噪 POVM 算符
+    ``E_0 = E^dagger(|0><0| x I) = 2^(n-1) * E^dagger(rho_seed)``，进而一次性计算全部输入态的精确
     Born 概率 ``P(0|psi) = <psi|E_0|psi>``，与逐态前向 ``default.mixed`` 误差 ``< 1e-10``。
     """
     dev = qml.device("default.mixed", wires=n_qubits)
@@ -967,10 +976,12 @@ def evaluate_routed_iqp_density_matrices(
 
 
 def hilbert_schmidt_kernel_matrix(rhos_a: np.ndarray, rhos_b: np.ndarray) -> np.ndarray:
-    """由含噪密度矩阵计算精确 Hilbert-Schmidt 保真度核 ``K_ij = Tr(rho_a[i] rho_b[j])``。
+    """由含噪密度矩阵计算精确 Hilbert-Schmidt 交叠核 ``K_ij = Tr(rho_a[i] rho_b[j])``。
 
-    无噪纯态下严格等于 ``|<psi_a[i]|psi_b[j]>|^2``；在对称自伴去极化信道下等价于
-    两路含噪态制备的 SWAP-test / compute-uncompute 交叠且保证 Gram 矩阵半正定（PSD）。
+    无噪纯态下严格等于 ``|<psi_a[i]|psi_b[j]>|^2``，且对任意密度矩阵集合恒保证 Gram 矩阵半正定（PSD）。
+    物理对应前提：在两路独立含噪制备的 SWAP-test 下直接测得 ``Tr(rho_a[i] rho_b[j])``；若用单路
+    compute-uncompute 电路实现，仅当反计算半段噪声自伴且作用于逆门**之前**时才严格等价于
+    ``Tr(rho_a[i] rho_b[j])``（真实硬件每门后置噪声的 compute-uncompute 并不必然相等或保持 PSD）。
     """
     a_flat = np.asarray(rhos_a, dtype=np.complex128).reshape(len(rhos_a), -1)
     b_flat = np.asarray(rhos_b, dtype=np.complex128).reshape(len(rhos_b), -1)
