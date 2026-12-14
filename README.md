@@ -18,7 +18,7 @@
 | --- | --- | --- | --- |
 | [**报告 01**：MNIST 三范式基准](docs/reports/01_mnist_three_regimes_report.md) | Track A 三范式对照、有限 shots 衰减与 Rounds 7–8 审计综合 | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`audit_metrics.json`](docs/audit_metrics.json) · [`full_metrics.json`](docs/full_metrics.json) | 经典图像上范式 II 无量子优势，200 shots 暴跌 `−36.70 pt`；范式 III 零封装能收敛但不超越等参经典基线。 |
 | [**报告 02**：Cluster-Ising QCNN](docs/reports/02_cluster_ising_qcnn_report.md) | Track B 原生 1D Cluster-Ising $n=8$ PBC 拓扑相分类 | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`qcnn_spt_phases.png`](docs/figures/qcnn_spt_phases.png) | Cong-et-al. QCNN（36q/0c/1 QWC）达 **`0.9967`**（200 shots `0.9633`），Holm 显著超越单比特局域期望（`p_holm ≤ 0.0068`）。 |
-| [**报告 03**：硬件拓扑与去极化噪声](docs/reports/03_hardware_topology_noise_report.md) | 4 拓扑 SABRE SWAP 路由 × 5 线路 + `default.mixed` 去极化仿真 | [`hardware_topology_metrics.json`](docs/hardware_topology_metrics.json) · [`topology_noise_degradation.png`](docs/figures/topology_noise_degradation.png) | `heavy_hex` / `linear_chain` 令全连接 IQP/QFT 门数膨胀 `2.9×–3.6×`；IQP 核方差塌缩至 **`3.4%`**（`−11.40 pt`, `p_holm=0.0342`），QCNN 决策边界保持 `≥0.9950`。 |
+| [**报告 03**：硬件拓扑与去极化噪声](docs/reports/03_hardware_topology_noise_report.md) | 4 拓扑 SABRE SWAP 路由 × 5 线路 + `default.mixed` 去极化仿真 | [`hardware_topology_metrics.json`](docs/hardware_topology_metrics.json) · [`topology_noise_degradation.png`](docs/figures/topology_noise_degradation.png) | `heavy_hex` / `linear_chain` 令全连接 IQP（15 边/层）/QFT 门数膨胀 `2.9×–3.6×`；IQP 核方差塌缩至 **`3.4%`**（`−11.40 pt`, `p_holm=0.0342`），QCNN 决策边界保持 `≥0.9950`（含轻微近边界翻转）。 |
 
 ---
 
@@ -29,7 +29,7 @@
 | 1. 经典模型套量子层（Regime II）在 MNIST 上有量子优势吗？ | `vqc_amp` vs 随机二次型 & `poly2`；`patch_vqc` vs 48 参滤波；`hybrid_vqc` vs 双 BN 等宽 `hybrid_noq` | **无优势**。`vqc_amp`（`0.7760`）远低于经典 `poly2`（`0.9155`）且 200 shots 暴跌 `−36.70 pt`；等参 `patch_vqc`（`0.8705`）与 `classical_patch_lowrank`（`0.8715`）持平；`hybrid_noq`（`0.8310`）高于 `hybrid_vqc`（`0.7600`）。 |
 | 2. 去掉经典 MLP 封装后（Regime III），量子原生模型在 MNIST 上表现如何？ | 4q 深度重上传 Born 读出（96q/0c）vs 96 参三角网；6q 纠缠 IQP 核 vs 同预处理 RBF/Poly-2 | **能独立收敛，与等参/同预处理经典基线持平**。纯量子重上传 `0.6175` 持平 `classical_trig_net` `0.6165`（`p_holm=1.0`）；IQP 核 `0.7380` 持平 `poly2`（`0.7415`）/ `rbf`（`0.7545`），高 $\alpha$ 下触发指数核集中。 |
 | 3. 量子原生算法（Regime III）在**原生量子态**上何时真正有效？ | 1D Cluster-Ising $n=8$ PBC 基态 SPT vs 非 SPT：Cong-et-al. QCNN（36q/0c/1 QWC）vs 局域期望 & Oracle | **显著有效且抗采样噪声**。QCNN 解析 **`0.9967`**、1000 shots **`0.9950`**、200 shots **`0.9633`**（`p_holm=0.198`），显著超越单比特期望（`0.6917` / `0.9167`，`p_holm ≤ 0.0068`），逼近指数层析全态 Oracle（`1.0000`）。 |
-| 4. 真实硬件耦合拓扑与去极化噪声如何改变上述结论？ | 4 拓扑（`all_to_all / grid_2d / heavy_hex / linear_chain`）SABRE SWAP 路由 + `default.mixed`（$p_{2q}\le 0.01$） | **稀疏拓扑按指数放大全连接线路核集中**。`heavy_hex`/`linear_chain` 令 IQP 物理 2Q 门增至 `2.90×`/`3.40×`（QFT 达 `3.025×`/`3.625×`），$p_{2q}=0.01$ 下 IQP 核方差暴跌至 `5.2%`/`3.4%`、准确率跌至 `0.5560`/`0.5420`（`−11.40 pt`, `p_holm=0.0342`）；QCNN 解析决策保持 `0.9950–0.9967`（对称信道仅缩窄极化幅度）。 |
+| 4. 真实硬件耦合拓扑与去极化噪声如何改变上述结论？ | 4 拓扑（`all_to_all / grid_2d / heavy_hex / linear_chain`）SABRE SWAP 路由 + `default.mixed`（$p_{2q}\le 0.01$） | **稀疏拓扑按指数放大全连接线路核集中**。`heavy_hex`/`linear_chain` 令全连接 IQP（15 边/层）物理 2Q 门增至 `2.90×`/`3.40×`（QFT 达 `3.03×`/`3.63×`），$p_{2q}=0.01$ 下 IQP 核方差暴跌至 `5.25%`/`3.45%`、准确率跌至 `0.5560`/`0.5420`（`−11.40 pt`, `p_holm=0.0342`）；QCNN 解析准确率从 `0.9983` 微降至 `0.9950–0.9967`（终端读出翻转/全局去极化严格保号，但交错局域 2Q 去极化按不等速率衰减不同 Pauli 权重，可引起少量边界翻转）。 |
 
 ---
 
@@ -47,7 +47,7 @@
 | **II · 移植** | `vqc_amp_matched`（10q 40d） | 60 | 1,642 | 0 | 3 | `0.7760 ± 0.0314` | **200 shots: `0.4090`（`−36.70 pt`）｜1000 shots: `0.6360`（`−14.00 pt`）** |
 | **I · 经典** | `classical_random_quad`（40d） | 0 | 1,642 | 0 | 0 | `0.6515 ± 0.0516` | 0 学习投影参数；`vqc_amp` 差 `+12.45 pt`（`p_holm=0.024`） |
 | **I · 经典** | `classical_rbf_pca6` / `poly2_pca6` | 0 | 0 | 5,488 | 0 | `0.7545` / `0.7415` | 同逐 PC 标准化 PCA-6，Val 调 `gamma/C` |
-| **III · 原生** | `qnative_iqp_kernel`（6q 2-rep） | 0 | 0 | 5,488 | 1 | `0.7380 ± 0.0339` | 真实纠缠 IQP 核；`offdiag` 随 $\alpha\in[0.15,0.75]$ 由 `0.875→0.019` |
+| **III · 原生** | `qnative_iqp_kernel`（6q 2-rep, `stride2` 12 边/层） | 0 | 0 | 5,488 | 1 | `0.7380 ± 0.0339` | 真实纠缠 IQP 核（24 逻辑 2Q 门）；`offdiag` 随 $\alpha\in[0.15,0.75]$ 由 `0.875→0.019` |
 | **III · 原生** | `qnative_reupload_fidelity`（4q L=4） | **96** | **0** | 10,192 | 1 | `0.6175 ± 0.0307` | 零经典 MLP 封装，纯 Born 概率读出（100% 量子参数） |
 | **I · 经典** | `classical_trig_net`（PCA-12） | 0 | 96 | 10,192 | 0 | `0.6165 ± 0.0347` | 等参三角网；配对差 `+0.10 ± 4.39 pt`（`p_holm=1.0`） |
 
@@ -67,7 +67,7 @@
 
 基于双向 SABRE 启发式 SWAP 路由（1 SWAP = 3 物理 CNOT，全部 20 组无噪态向量误差 `≤ 2.776e-16`）与 PennyLane `default.mixed` 含噪密度矩阵仿真（5 seeds，$p_{2q} = 0.010$）：
 
-| 耦合拓扑（最大度） | `qcnn_spt` 8q（物理 2Q / 深度） | `qcnn_spt` Acc ($p_{2q}=0.01$) | `iqp_kernel` 6q（物理 2Q / 深度） | `iqp_kernel` Acc ($p_{2q}=0 \to 0.01$) | IQP 核方差保留比 `std_ratio` | `qft_8` 8q（物理 2Q / 深度） |
+| 耦合拓扑（最大度） | `qcnn_spt` 8q（物理 2Q / 深度） | `qcnn_spt` Acc ($p_{2q}=0.01$) | `iqp_kernel` 6q `full` 15 边/层（物理 2Q / 深度） | `iqp_kernel` Acc ($p_{2q}=0 \to 0.01$) | IQP 核方差保留比 `std_ratio` | `qft_8` 8q（物理 2Q / 深度） |
 | --- | --- | --- | --- | --- | ---: | --- |
 | `all_to_all`（$n-1$） | `47 (1.00×) / 19` | `0.9967 ± 0.0045` | `30 (1.00×) / 15` | `0.6560 → 0.6100` | `0.3338` | `40 (1.00×) / 16` |
 | `grid_2d`（3） | `56 (1.19×) / 25` | `0.9967 ± 0.0045` | `66 (2.20×) / 41` | `0.6560 → 0.5700` | `0.0993` | `91 (2.28×) / 59` |
@@ -85,8 +85,8 @@ python3 -m venv .venv
 .venv/bin/python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/python -m pip install -e ".[dev]"
 
-# 1. 离线单元测试与回归契约（9 项测试：含拓扑/SABRE/default.mixed 与全部 --quick 契约）
-.venv/bin/python -m pytest -v tests/smoke_test.py
+# 1. 离线单元测试、数学不变量与回归契约（含拓扑/SABRE/default.mixed、IQP 工厂、QCNN 一致性与 --quick 契约）
+.venv/bin/python -m pytest -v
 
 # 2. 三范式主基准 & 硬件耦合拓扑/去极化噪声基准（真实 MNIST IDX，纯 CPU 可复现）
 .venv/bin/python experiments/benchmark_three_regimes.py --data-source idx --workers 5 --archive docs/three_regimes_metrics.json
@@ -99,6 +99,6 @@ python3 -m venv .venv
 
 ### 目录概览与相关仓库
 
-- `qml_lab/`：`quantum.py`、`models.py`、`quantum_phases.py`（1D Cluster-Ising + QCNN）、`hardware_topology.py`（4 拓扑 + 双向 SABRE 路由 + `default.mixed` 噪声仿真）、`data.py`、`train.py`、`utils.py`、`viz.py`。
-- `docs/reports/`（3 篇正式中文 IMRaD 实验报告）、`docs/figures/`（4 张 300 dpi 英文标注论文配图）、`docs/*_metrics.json`、`tests/smoke_test.py`。
+- `qml_lab/`：`quantum.py`（含共享 `iqp_entanglement_pairs` 工厂）、`models.py`、`quantum_phases.py`（1D Cluster-Ising + QCNN + 统一 `train_qcnn_spt()`）、`hardware_topology.py`（4 拓扑 + 双向 SABRE 路由 + `default.mixed` 噪声仿真）、`stats.py`（配对 CI、精确符号翻转置换与 Holm-Bonferroni 单一源）、`data.py`、`train.py`、`utils.py`、`viz.py`。
+- `docs/reports/`（3 篇正式中文 IMRaD 实验报告）、`docs/figures/`（共 23 张 PNG：4 张正式报告 300-dpi 英文标注论文配图 + 19 张历史轮次归档图）、`docs/*_metrics.json`、`tests/`（`smoke_test.py`、`test_math_invariants.py`）。
 - 姊妹仓库：[quantum-llm](https://github.com/quantum-machine-learning-code/quantum-llm) · 组织主页：[quantum-machine-learning-code](https://github.com/quantum-machine-learning-code) · [MIT License](LICENSE)。

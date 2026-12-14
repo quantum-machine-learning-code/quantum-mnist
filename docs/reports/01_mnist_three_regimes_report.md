@@ -45,8 +45,12 @@
 1. **单拷贝振幅编码的二次型物理边界（范式 II）**：将 $L_2$ 归一化图像向量 $\hat{x} \in \mathbb{R}^{784}$（零填充至 $2^{10}=1024$ 维）装载为 10 比特纯态 $|\psi(\hat{x})\rangle = \sum_{k=0}^{783} \hat{x}_k |k\rangle$，经参数化酉演化 $U(\theta)$（2 层 `StronglyEntanglingLayers`：每层 $n$ 个单比特 `Rot(phi, theta, omega)` + 跨距 $r_l = (l \bmod (n-1)) + 1$ 的环形 `CNOT`）后测量厄米可观测量 $O_m$，其期望值恒为：
    $$f_m(\hat{x}; \theta) = \langle \psi(\hat{x}) | U(\theta)^\dagger O_m U(\theta) | \psi(\hat{x}) \rangle = \hat{x}^\top A_m(\theta) \hat{x}$$
    其中 $A_m(\theta)$ 为实对称矩阵。因此无论线路多深、纠缠多强，单拷贝振幅 VQC 的全部量子读出均严格限制在 $\hat{x}$ 的齐次二次多项式子空间内；同理，振幅保真度核 $K_{\text{amp}}(x, x') = |\langle\psi(\hat{x})|\psi(\hat{x}')\rangle|^2 = (\hat{x}^\top\hat{x}')^2$ 与无偏置二次核 `SVC(kernel='poly', degree=2, coef0=0, gamma=1)` 逐位数学恒等。更关键的是，真实硬件制备任意 784 维振幅态需 $O(2^n)$ 深度线路或尚不存在的 QRAM，模拟器上的低耗时不代表真机装载成本。
-2. **数据重上传的傅里叶谱表达力（范式 III，Schuld, Sweke, & Meyer 2021；Pérez-Salinas et al. 2020）**：`DataReuploadingFidelityClassifier`（$n=4$ 比特，$L=4$ 层）彻底移除经典分类头，每层将 12 维逐主成分标准化 PCA 特征按 3 维一组注入单比特 `Rot(w_{l,i,0} x_{3i} + b_{l,i,0},\; w_{l,i,1} x_{3i+1} + b_{l,i,1},\; w_{l,i,2} x_{3i+2} + b_{l,i,2})` 并施加环形 `CNOT` 纠缠。按 Schuld 等人（2021）的傅里叶级数理论，重复编码 $L$ 次使量子态在布洛赫球及多比特希尔伯特空间中生成最高 $L$ 阶谐波频率；最终直接在计算基（1 个 QWC 测量基）上取前 10 个计算基态（$|0000\rangle \dots |1001\rangle$，共 16 个基态中的前 10 个，其余 6 个概率归零重归一化后取对数）的 Born 概率作为 10 类对数似然。其等参数经典对照 `ClassicalTrigNet` 直接构造截断三角傅里叶特征 $[\cos(\Omega x), \sin(\Omega x)]$ 并接线性读出，总参精确对齐至 `96` 个。
-3. **纠缠 IQP 特征映射核与指数核集中（范式 III，Havlíček et al. 2019；Thanasilp et al. 2024）**：`qnative_iqp_kernel` 在 $n=6$ 比特上重复 `reps=2` 层：每层先施加 `H` 与 `RZ(\alpha x_i)`，再在近邻环与跨 2 边集合（共 12 条唯一两比特边）上施加数据依赖纠缠相位 `IsingZZ(\alpha^2 (\pi - x_i)(\pi - x_j))`，核矩阵为真实量子态向量保真度 $K_{ij} = |\langle\phi(x_i)|\phi(x_j)\rangle|^2$（1 个 QWC 测量基）。由于 `reps >= 2` 形成非可分离纠缠态，不存在简单的经典闭合乘积核；但依据 Thanasilp 等人（2024），当带宽因子 $\alpha$ 增大使特征态近似覆盖高维希尔伯特空间时，任意异类/同类样本对的内积平方按 $O(2^{-n})$ 指数集中于接近 0 的常数，导致 SVM 分类边界崩塌。
+2. **可训练数据重上传的 $3^L$ 非均匀傅里叶谱（范式 III，Pérez-Salinas et al. 2020；Schuld, Sweke, & Meyer 2021）**：
+   - **前提区分（Assumption）**：Schuld 等人（2021）的整数谐波频谱 $\Omega = \{-L, \dots, +L\}$ 严格依赖各层共享**固定相等输入缩放**（$w_{l,i,k} = 1$）。
+   - **命题 2.2（可训练缩放的 Minkowski 和频谱与归一化读出契约）**：`DataReuploadingFidelityClassifier`（$n=4$ 比特，$L=4$ 层）彻底移除经典分类头，每层将 12 维逐主成分标准化 PCA 特征按 3 维一组注入单比特 `Rot(w_{l,i,0} x_{3i} + b_{l,i,0},\; w_{l,i,1} x_{3i+1} + b_{l,i,1},\; w_{l,i,2} x_{3i+2} + b_{l,i,2})` 并施加环形 `CNOT` 纠缠。由于每层 `in_scale` 参数 $w_{l,i,k} \in \mathbb{R}$ 独立可训练，沿各输入坐标生成的频率集合为非均匀 Minkowski 和：
+     $$\Omega_{i,k} = \left\{\sum_{l=1}^{L} s_l w_{l,i,k} : s_l \in \{-1, 0, +1\}\right\},$$
+     单坐标最多含 **$3^L$ 个连续且一般不可通约的频率**（$L=4$ 时达 $81$ 项），而非固定整数谐波 $\{-L, \dots, +L\}$。读出端直接在计算基（1 个 QWC 测量基）截取前 10 个计算基态（$|0000\rangle \dots |1001\rangle$，共 16 个基态中的前 10 个），由 `class_probs(x)` 显式重归一化使 10 类概率之和严格为 $1$，再由 `forward(x)` 返回规范化对数概率 $\log P_{\text{norm}}(c \mid x)$（对 `NLLLoss` 与 `CrossEntropyLoss` 均严格等价）。其等参数经典对照 `ClassicalTrigNet` 直接构造截断三角傅里叶特征 $[\cos(\Omega x), \sin(\Omega x)]$ 并接线性读出，总参精确对齐至 `96` 个。
+3. **纠缠 IQP 特征映射核（`stride2` 12 边变体）与指数核集中（范式 III，Havlíček et al. 2019；Thanasilp et al. 2024）**：本报告中的 `qnative_iqp_kernel` 调用共享边工厂 `iqp_entanglement_pairs(6, entanglement="stride2")`，在 $n=6$ 比特上重复 `reps=2` 层：每层先施加 `H` 与 `RZ(\alpha x_i)`，再在**近邻环与跨 2 边集合（12 条唯一边/层，共 24 个逻辑 2Q 门）**上施加数据依赖纠缠相位 `IsingZZ(\alpha^2 (\pi - x_i)(\pi - x_j))`（注：姊妹报告 `QMNIST-EXP-03` 评估的是更稠密的 `entanglement="full"` 全连接 15 边/层 = 30 个逻辑 2Q 门变体，两者现已通过同一共享工厂显式区分）。核矩阵为真实量子态向量保真度 $K_{ij} = |\langle\phi(x_i)|\phi(x_j)\rangle|^2$（1 个 QWC 测量基）。由于 `reps >= 2` 形成非可分离纠缠态，不存在简单的经典闭合乘积核；但依据 Thanasilp 等人（2024），当带宽因子 $\alpha$ 增大使特征态近似覆盖高维希尔伯特空间时，任意异类/同类样本对的内积平方按 $O(2^{-n})$ 指数集中于接近 0 的常数，导致 SVM 分类边界崩塌。
 
 ### 2.2 显式参数拆解与 QWC 测量基统计
 
@@ -151,7 +155,7 @@
 
 ### 5.2 构念效度（Construct Validity）
 
-- **为什么范式 II 在经典数据上无法突破二次型瓶颈**：如第 2.1 节所述，单拷贝振幅编码叠加任意无数据重上传的 CPTP 量子通道，期望值仍受限于 $\hat{x}$ 的齐次二次型；而在多拷贝振幅编码或深度数据重上传下，低维经典输入（如 12 维 PCA）虽能触发高阶傅里叶谱（Schuld et al. 2021），但可被同等参数量的经典傅里叶网络 `ClassicalTrigNet` 精确复现（`0.6175` vs `0.6165`）。
+- **为什么范式 II 在经典数据上无法突破二次型瓶颈**：如第 2.1 节所述，单拷贝振幅编码叠加任意无数据重上传的 CPTP 量子通道，期望值仍受限于归一化向量 $\hat{x}=x/\|x\|_2$ 的齐次二次型；而在可训练深度数据重上传下，低维经典输入（如 12 维 PCA）虽能触发最多 $3^L$ 项非均匀 Minkowski 和频谱（Schuld et al. 2021 的固定缩放整数谐波仅为其特例），但实证中仍与同等参数量的经典傅里叶网络 `ClassicalTrigNet` 持平（`0.6175` vs `0.6165`）。
 - **有限 shots 为什么重创 `vqc_amp_matched`**：`vqc_amp_matched` 在 40 个期望值上乘以放大因子 `scale = 5.0` 输入经典 MLP。在 200 shots 下，3 个 QWC 基平均每基仅得约 66 次采样，单个期望值的二项估计标准差高达 $\sim 1/\sqrt{66} \approx 0.12$，经 `5.0×` 放大后直接淹没了振幅归一化后原本微弱的像素方差（幅度常小于 `0.05`），导致准确率暴跌 `−36.70 pt`。
 
 ### 5.3 外部效度与硬件边界（External / Hardware Validity）
@@ -165,7 +169,7 @@
 
 | 核查维度 | 精确配置与披露 |
 | --- | --- |
-| **运行环境** | OS: `Linux 5.15.167.4-microsoft-standard-WSL2`；Python `3.13.13`；PennyLane `0.45.1`；PyTorch `2.15.0+cpu`；NumPy `2.5.4`；SciPy `1.18.1`；scikit-learn `1.9.1`；NetworkX `3.7`；Matplotlib `3.11.2` |
+| **运行环境** | OS: `Linux (x86_64, CPU)`；Python `3.13.13`；PennyLane `0.45.1`；PyTorch `2.15.0+cpu`；NumPy `2.5.4`；SciPy `1.18.1`；scikit-learn `1.9.1`；NetworkX `3.7`；Matplotlib `3.11.2` |
 | **随机种子与切分** | `seeds = [0, 1, 2, 3, 4]`；真实 MNIST IDX 严格不相交分层切分 `600 Train / 200 Val / 400 Test`（10 类）；全量复核 `seeds = [0, 1, 2]`（`60,000 / 10,000`） |
 | **模拟器与采样协议** | 训练期使用 PennyLane `default.qubit` 解析 `backprop`；有限 shots 使用 `qml.set_shots(..., shots=200/1000)` + 固定种子按 QWC 分组真实采样 |
 | **物理拓扑与噪声披露** | 本报告所有线路假设全连接无门噪声理想拓扑（硬件耦合拓扑与去极化噪声独立评估见 `QMNIST-EXP-03`） |

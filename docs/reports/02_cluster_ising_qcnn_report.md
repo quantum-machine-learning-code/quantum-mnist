@@ -83,7 +83,7 @@ $$H(h_1, h_2) = -\sum_{i=0}^{7} Z_{i-1} X_i Z_{i+1} - h_1 \sum_{i=0}^{7} X_i - h
 2. **因变量**：独立测试集 120 个基态的二分类准确率（`test_acc`）、验证集最佳准确率（`val_acc`）与单 seed 训练耗时（`seconds`）。
 3. **控制变量与防泄露协议**：
    - **独立样本生成**：5 个随机种子（`seeds = 0, 1, 2, 3, 4`）分别独立生成互不重叠的 `120 Train / 60 Val / 120 Test` 哈密顿量参数点 $(h_1, h_2)$ 与基态，QCNN 与全部 4 个经典基线严格共享完全相同的基态集合。
-   - **验证集择优**：`qcnn_spt` 使用 Adam（`lr = 0.05`, `batch_size = 16`, `epochs = 25`），严格按 `Val` 最高准确率保存 checkpoint；经典基线均配 `StandardScaler`，`LogisticRegression` 在 `Val` 上网格择优 $C \in \{0.1, 1.0, 10.0\}$，`MLP(32)` 在 `Val` 上择优 $L_2$ 正则 $\alpha_{\text{reg}} \in \{10^{-4}, 10^{-2}, 10^{-1}\}$；所有模型在 `Test` 上仅评估一次。
+   - **验证集择优**：`qcnn_spt` 通过统一训练函数 `qml_lab/quantum_phases.py::train_qcnn_spt()`（固定模型构造与 mini-batch 种子，Adam `lr = 0.05`, `batch_size = 16`, `epochs = 25`）训练，严格按 `Val` 最高准确率保存 checkpoint，与报告 `QMNIST-EXP-03` 共享同一训练实现以消除跨报告种子漂移；经典基线均配 `StandardScaler`，`LogisticRegression` 在 `Val` 上网格择优 $C \in \{0.1, 1.0, 10.0\}$，`MLP(32)` 在 `Val` 上择优 $L_2$ 正则 $\alpha_{\text{reg}} \in \{10^{-4}, 10^{-2}, 10^{-1}\}$；所有模型在 `Test` 上仅评估一次。
    - **真实有限 shots 评估**：使用 `QCNNPhaseClassifier.evaluate_finite_shots` 调用 PennyLane `qml.set_shots(..., shots=200/1000)` 与固定种子在单终态比特上执行真实有限次采样。
    - **统计检验**：采用双侧配对 Student-$t$ 检验（$df=4$）并施加 5 项规划检验的 Holm-Bonferroni 多重比较校正。
 
@@ -148,7 +148,7 @@ $$H(h_1, h_2) = -\sum_{i=0}^{7} Z_{i-1} X_i Z_{i+1} - h_1 \sum_{i=0}^{7} X_i - h
 
 | 核查维度 | 精确配置与披露 |
 | --- | --- |
-| **运行环境** | OS: `Linux 5.15.167.4-microsoft-standard-WSL2`；Python `3.13.13`；PennyLane `0.45.1`；PyTorch `2.15.0+cpu`；NumPy `2.5.4`；SciPy `1.18.1`；scikit-learn `1.9.1`；NetworkX `3.7`；Matplotlib `3.11.2` |
+| **运行环境** | OS: `Linux (x86_64, CPU)`；Python `3.13.13`；PennyLane `0.45.1`；PyTorch `2.15.0+cpu`；NumPy `2.5.4`；SciPy `1.18.1`；scikit-learn `1.9.1`；NetworkX `3.7`；Matplotlib `3.11.2` |
 | **随机种子与切分** | `seeds = [0, 1, 2, 3, 4]`；每种子独立采样 `120 Train / 60 Val / 120 Test`（$n=8$ PBC，50% SPT + 25% PM + 25% AFM） |
 | **线路与参数规格** | `QCNNPhaseClassifier(8)`：`8→4→2→1`，47 逻辑 2Q 门，36 量子参 / 0 经典参 / 0 预处理参，1 QWC 测量基（单终态比特计算基） |
 | **模拟器与采样协议** | 训练期 PennyLane `default.qubit` 解析 `backprop`；有限 shots 使用 `qml.set_shots(..., shots=200/1000)` + 固定种子真实采样 |
@@ -160,4 +160,3 @@ $$H(h_1, h_2) = -\sum_{i=0}^{7} Z_{i-1} X_i Z_{i+1} - h_1 \sum_{i=0}^{7} X_i - h
 ## 7. 参考文献
 
 1. Cong, I., Choi, S., & Lukin, M. D. (2019). Quantum convolutional neural networks. *Nature Physics*, 15, 1273–1278. DOI: `10.1038/s41567-019-0648-8` / `arXiv:1810.03787`.
-2. Schuld, M., Sweke, R., & Meyer, J. J. (2021). Effect of data encoding on the expressive power of variational quantum machine learning models. *Physical Review A*, 103, 032430.
