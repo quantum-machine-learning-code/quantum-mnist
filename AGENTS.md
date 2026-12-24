@@ -2,13 +2,14 @@
 
 > **What this repo is**: Strictly controlled three-regime QML benchmark separating **Regime I** (classical dequantized / matched controls), **Regime II** (classical templates ported to VQCs), and **Regime III** (zero-wrapper quantum-native models on MNIST & 1D Cluster-Ising SPT states), plus 4-topology SABRE SWAP routing and `default.mixed` depolarizing noise. Preserve the crisp, falsification-first, anti-hype scientific voice.
 
-## Pointers (Follow On Demand)
+## Navigation & Pre-Decision Gate (Read First)
 
-- `docs/reports/01..03_*.md` — Formal IMRaD reports with explicit Definitions, Assumptions, Propositions, and QML checklists.
-- `qml_lab/stats.py` — Single source of truth for `summary_stats`, `exact_sign_flip_test`, `paired_test_pt`, and `apply_holm_bonferroni`.
+- **Decision & Doc Ledger**: [`docs/README.md`](docs/README.md) — **read before any design choice, experiment-protocol edit, or documentation update** (lists all `user-approved` anchors and every tracked doc under `docs/` with read triggers).
+- **Umbrella / Org Governance Upward Check**: Directory-based rule loaders stop at `.git`. Before cross-repo changes, shared `qml_lab/stats.py` edits, or org-profile updates, inspect `../AGENTS.md` and `../.github/AGENTS.md` via `git rev-parse --show-superproject-working-tree` or ancestor directory inspection.
+- `qml_lab/stats.py` — Single source of truth (API-aligned with `quantum-llm`) for `mean_std`, `summary_stats`, `exact_sign_flip_test`, `paired_ci`, `paired_test_pt`, `holm_bonferroni`, and `holm_reject`.
 - `qml_lab/quantum.py` — Shared `iqp_entanglement_pairs()` (`"stride2"` vs `"full"`) and canonical 3-QWC observables.
 - `qml_lab/quantum_phases.py` — Canonical `train_qcnn_spt()` shared by Reports 02 and 03.
-- `CONTRIBUTING.md` & `docs/DEV_NOTES.md` — Offline IDX setup, controlled-baseline rules, and verification commands.
+- `CONTRIBUTING.md` & [`docs/DEV_NOTES.md`](docs/DEV_NOTES.md) — Offline IDX setup, controlled-baseline rules, and verification commands.
 
 ## Hard Invariants
 
@@ -19,12 +20,13 @@
    - State trainable re-uploading spectra as the `$3^L$` incommensurate Minkowski sum (not fixed integer harmonics `{-L..L}`).
    - Include the `$2^{n-1}$` rescaling factor in the Heisenberg dual POVM formula and state the self-adjoint noise-placement premise for `K_ij = Tr(rho_i rho_j)`.
    - `DataReuploadingFidelityClassifier.forward(x)` returns normalized class log-probabilities (`exp(out).sum(-1) == 1`).
-4. **Parameter & test hygiene**: Report `quantum / classical_wrapper / preprocessing_fitted` splits explicitly; call `set_seed(seed)` before model construction; keep tests 100% offline (`synthetic` only for `--quick` smoke, never scientific claims); zero host-specific absolute paths or machine-local kernel strings in tracked files. Never `git push` unless explicitly instructed.
+4. **Doc, parameter & test hygiene**: Every tracked `docs/**/*.md` must declare `Status:` and `Authority:` within its first 10 lines and be indexed in [`docs/README.md`](docs/README.md). Report `quantum / classical_wrapper / preprocessing_fitted` splits explicitly; call `set_seed(seed)` before model construction; keep tests 100% offline (`synthetic` only for `--quick` smoke, never scientific claims); zero host-specific absolute paths or machine-local kernel strings in tracked files. Never `git push` unless explicitly instructed.
 
 ## Verification Commands
 
 ```bash
 ruff check .
+.venv/bin/python scripts/check_docs_architecture.py
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python -m pytest -v
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python tests/smoke_test.py
 ```

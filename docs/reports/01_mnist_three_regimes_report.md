@@ -1,18 +1,18 @@
 # 实验报告 01：经典图像数据（MNIST）上的三范式受控量子机器学习基准研究
 
-| 元数据项 | 内容 |
-| --- | --- |
-| **报告编号 (Report ID)** | `QMNIST-EXP-01` |
-| **报告日期 (Date)** | `2026-11-21` |
-| **实验脚本 (Scripts)** | [`experiments/benchmark_three_regimes.py`](../../experiments/benchmark_three_regimes.py)、[`experiments/audit_round8.py`](../../experiments/audit_round8.py)、[`experiments/train_full_mnist.py`](../../experiments/train_full_mnist.py) |
-| **归档数据 (Archive JSONs)** | [`docs/three_regimes_metrics.json`](../three_regimes_metrics.json)、[`docs/audit_metrics.json`](../audit_metrics.json)、[`docs/full_metrics.json`](../full_metrics.json) |
-| **验证状态 (Status)** | 已通过 5 独立分层切分、Holm-Bonferroni 校正与离线单元测试验证 |
+> Status: active | Authority: user-approved
+
+- **Report ID**: `QMNIST-EXP-01`
+- **Date**: `2026-11-21`
+- **Scripts**: [`experiments/benchmark_three_regimes.py`](../../experiments/benchmark_three_regimes.py), [`experiments/audit_round8.py`](../../experiments/audit_round8.py), [`experiments/train_full_mnist.py`](../../experiments/train_full_mnist.py)
+- **Archive JSONs**: [`docs/three_regimes_metrics.json`](../three_regimes_metrics.json), [`docs/audit_metrics.json`](../audit_metrics.json), [`docs/full_metrics.json`](../full_metrics.json)
+- **Verification**: `Verified (5 stratified splits, Holm-Bonferroni corrected, offline unit tests)`
 
 ---
 
 ## 摘要 (Abstract)
 
-针对量子机器学习（QML）在经典视觉任务上长期存在的“范式混淆、经典封装掩盖、隐含预处理参数漏记与解析模拟失真”四类方法论缺陷，本报告在 MNIST 10 类图像识别任务上建立了严格受控的三范式评估框架，清晰解耦**范式 I（经典算法在经典计算上）**、**范式 II（经典模板移植至量子变分线路）**与**范式 III（零经典 MLP 封装的量子原生算法）**。在 5 个严格互不相交的分层 `Train / Val / Test`（`600 / 200 / 400`）随机切分、零测试集调参及 Holm-Bonferroni 多重比较校正下，实验给出四项可证伪结论：（1）范式 II 中 `vqc_amp_matched`（`10q / 40d / 3 QWC` 基，60 量子参 + 1,642 经典头）解析准确率达 `0.7760 ± 0.0314`，虽显著高于零学习投影参数的固定随机二次型 `classical_random_quad`（`0.6515 ± 0.0516`，配对差 `+12.45 ± 4.69 pt`，`p_holm = 0.024198`），但远低于精确去量子化的无缩放二次核 `classical_poly2_unscaled`（`0.9155 ± 0.0124`），且在真实有限采样下发生剧烈崩溃（`1000 shots` 降至 `0.6360 ± 0.0223`，`−14.00 pt`，`p_holm = 0.003633`；`200 shots` 骤降至 `0.4090 ± 0.0215`，`−36.70 pt`，`p_holm = 0.000336`）；（2）严格参数与超参对齐后，局部 `patch_vqc_matched`（48 量子参 / 20,364 总参）与 48 参经典滤波 `classical_patch_lowrank` 统计无差异（`0.8705` vs `0.8715`，`−0.10 ± 1.82 pt`，`p_holm = 1.0`），修复双 BatchNorm 与等宽桥接后的 `hybrid_noq_matched`（`0.8310 ± 0.0569`）反而高于 `hybrid_vqc_matched`（`0.7600 ± 0.0904`，`−7.10 ± 10.34 pt`，`p_holm = 0.797568`）；（3）剥离经典 MLP 封装的范式 III 模型能够独立收敛，但均不超越等参或同预处理经典基线：`qnative_reupload_fidelity`（4q, L=4, 96 量子参 / 0 经典封装参）得 `0.6175 ± 0.0307`，与 96 参 `classical_trig_net`（`0.6165 ± 0.0347`）持平（`+0.10 ± 4.39 pt`，`p_holm = 1.0`）；6 比特 2 层真实纠缠 `qnative_iqp_kernel` 得 `0.7380 ± 0.0339`，与同 PCA-6 预处理 `classical_poly2_pca6`（`0.7415 ± 0.0212`，`p_holm = 1.0`）及 `classical_rbf_pca6`（`0.7545 ± 0.0287`，`p_holm = 0.33322`）统计无差异，并实测验证了高带宽 $\alpha$ 下的指数核集中坍塌；（4）综合全量 MNIST（`60,000 / 10,000`）与 Round-8 审计复算，单拷贝振幅编码线路的精度由线性/二次特征空间维度与经典封装容量主导，在经典图像数据上不存在可验证的端到端量子优势。
+针对量子机器学习（QML）在经典视觉任务上长期存在的“范式混淆、经典封装掩盖、隐含预处理参数漏记与解析模拟失真”四类方法论缺陷，本报告在 MNIST 10 类图像识别任务上建立了严格受控的三范式评估框架，清晰解耦**范式 I（经典算法在经典计算上）**、**范式 II（经典模板移植至量子变分线路）**与**范式 III（零经典 MLP 封装的量子原生算法）**。在 5 个严格互不相交的分层 `Train / Val / Test`（`600 / 200 / 400`）随机切分、零测试集调参及 Holm-Bonferroni 多重比较校正下，实验给出四项可证伪结论：（1）范式 II 中 `vqc_amp_matched`（`10q / 40d / 3 QWC` 基，60 量子参 + 1,642 经典头）解析准确率达 `0.7760 ± 0.0314`，虽显著高于零学习投影参数的固定随机二次型 `classical_random_quad`（`0.6515 ± 0.0516`，配对差 `+12.45 ± 4.69 pt`，`p_holm = 0.024198`），但远低于精确去量子化的无缩放二次核 `classical_poly2_unscaled`（`0.9155 ± 0.0124`），且在真实有限采样下发生剧烈崩溃（`1000 shots` 降至 `0.6360 ± 0.0223`，`−14.00 pt`，`p_holm = 0.003633`；`200 shots` 骤降至 `0.4090 ± 0.0215`，`−36.70 pt`，`p_holm = 0.000336`）；（2）严格参数与超参对齐后，局部 `patch_vqc_matched`（48 量子参 / 20,364 总参）与 48 参经典滤波 `classical_patch_lowrank` 统计无差异（`0.8705` vs `0.8715`，`−0.10 ± 1.82 pt`，`p_holm = 1.0`），修复双 BatchNorm 与等宽桥接后的 `hybrid_noq_matched`（`0.8310 ± 0.0569`）反而高于 `hybrid_vqc_matched`（`0.7600 ± 0.0904`，`−7.10 ± 10.34 pt`，`p_holm = 0.797568`）；（3）剥离经典 MLP 封装的范式 III 模型能够独立收敛，但均不超越等参或同预处理经典基线：`qnative_reupload_fidelity`（4q, L=4, 96 量子参 / 0 经典封装参）得 `0.6175 ± 0.0307`，与 96 参 `classical_trig_net`（`0.6165 ± 0.0347`）持平（`+0.10 ± 4.39 pt`，`p_holm = 1.0`）；6 比特 2 层真实纠缠 `qnative_iqp_kernel` 得 `0.7380 ± 0.0339`，与同 PCA-6 预处理 `classical_poly2_pca6`（`0.7415 ± 0.0212`，`p_holm = 1.0`）及 `classical_rbf_pca6`（`0.7545 ± 0.0287`，`p_holm = 0.33322`）统计无差异，并实测验证了高带宽 $\alpha$ 下的指数核集中坍塌；（4）综合全量 MNIST（`60,000 / 10,000`）与独立去量子化/消融审计复算，单拷贝振幅编码线路的精度由线性/二次特征空间维度与经典封装容量主导，在经典图像数据上不存在可验证的端到端量子优势。
 
 ---
 
@@ -136,7 +136,7 @@
 
 当 $\alpha$ 由 `0.25` 升至 `0.75` 时，非对角核均值暴跌至 `0.0186`（逼近 6 比特随机态极限 $2^{-6} = 0.015625$），验证集准确率随之崩溃 `-35.0 pt`（`0.7600 -> 0.4100`），在真实 PennyLane 纠缠线路上直接复现了 Thanasilp 等人（2024）的指数核集中理论。
 
-### 4.4 历史归档与全量 MNIST 综合互证（Round-7 & Round-8 审计）
+### 4.4 全量 MNIST 与独立去量子化/消融归档综合互证
 
 结合 [`docs/audit_metrics.json`](../audit_metrics.json) 与 [`docs/full_metrics.json`](../full_metrics.json) 的长期归档证据，结论在更大规模与外部审计下完全自洽：
 

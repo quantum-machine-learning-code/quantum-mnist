@@ -1,12 +1,12 @@
 # 实验报告 02：原生量子态 1D Cluster-Ising SPT 相分类与 Cong-et-al. QCNN 基准研究
 
-| 元数据项 | 内容 |
-| --- | --- |
-| **报告编号 (Report ID)** | `QMNIST-EXP-02` |
-| **报告日期 (Date)** | `2026-11-21` |
-| **实验脚本 (Script)** | [`experiments/benchmark_three_regimes.py`](../../experiments/benchmark_three_regimes.py)（核心模块 [`qml_lab/quantum_phases.py`](../../qml_lab/quantum_phases.py)） |
-| **归档数据 (Archive JSON)** | [`docs/three_regimes_metrics.json`](../three_regimes_metrics.json)（`track_b_cluster_ising_spt`） |
-| **验证状态 (Status)** | 已通过 5 独立随机种子、Holm-Bonferroni 校正、真实有限 shots 与离线单元测试验证 |
+> Status: active | Authority: user-approved
+
+- **Report ID**: `QMNIST-EXP-02`
+- **Date**: `2026-11-21`
+- **Scripts**: [`experiments/benchmark_three_regimes.py`](../../experiments/benchmark_three_regimes.py) (`qml_lab/quantum_phases.py`)
+- **Archive JSON**: [`docs/three_regimes_metrics.json`](../three_regimes_metrics.json) (`track_b_cluster_ising_spt`)
+- **Verification**: `Verified (5 seeds, Holm-Bonferroni corrected, finite shots & offline tests)`
 
 ---
 

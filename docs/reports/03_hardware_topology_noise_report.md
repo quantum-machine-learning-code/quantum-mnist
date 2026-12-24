@@ -1,12 +1,12 @@
 # 实验报告 03：硬件耦合拓扑 SWAP 路由开销与去极化噪声基准研究
 
-| 元数据项 | 内容 |
-| --- | --- |
-| **报告编号 (Report ID)** | `QMNIST-EXP-03` |
-| **报告日期 (Date)** | `2026-11-21` |
-| **实验脚本 (Script)** | [`experiments/benchmark_hardware_topology.py`](../../experiments/benchmark_hardware_topology.py)（核心模块 [`qml_lab/hardware_topology.py`](../../qml_lab/hardware_topology.py)） |
-| **归档数据 (Archive JSON)** | [`docs/hardware_topology_metrics.json`](../hardware_topology_metrics.json) |
-| **验证状态 (Status)** | 全部 20 组路由线路无噪态向量误差 `≤ 2.776e-16`；`default.mixed` 5 种子完整验证通过 |
+> Status: active | Authority: user-approved
+
+- **Report ID**: `QMNIST-EXP-03`
+- **Date**: `2026-11-21`
+- **Scripts**: [`experiments/benchmark_hardware_topology.py`](../../experiments/benchmark_hardware_topology.py) (`qml_lab/hardware_topology.py`)
+- **Archive JSON**: [`docs/hardware_topology_metrics.json`](../hardware_topology_metrics.json)
+- **Verification**: `Verified (20/20 routed circuits statevector err <= 2.776e-16; default.mixed 5-seed verified)`
 
 ---
 

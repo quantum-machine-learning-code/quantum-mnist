@@ -1,6 +1,8 @@
 # 开发备注（quantum-mnist）
 
-主 `README.md` 面向仓库读者；本文件记录离线复现环境与常见依赖问题。不包含宿主机绝对路径或凭证。
+> Status: active | Authority: ai-derived
+
+主 `README.md` 与 `docs/README.md` 面向仓库读者；本文件记录离线复现环境与常见依赖问题。不包含宿主机绝对路径或凭证。
 
 ## 已验证的环境组合
 

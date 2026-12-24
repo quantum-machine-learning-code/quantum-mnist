@@ -16,7 +16,7 @@
 
 | 报告 | 主题与范围 | 归档数据与配图 | 核心结论 |
 | --- | --- | --- | --- |
-| [**报告 01**：MNIST 三范式基准](docs/reports/01_mnist_three_regimes_report.md) | Track A 三范式对照、有限 shots 衰减与 Rounds 7–8 审计综合 | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`audit_metrics.json`](docs/audit_metrics.json) · [`full_metrics.json`](docs/full_metrics.json) | 经典图像上范式 II 无量子优势，200 shots 暴跌 `−36.70 pt`；范式 III 零封装能收敛但不超越等参经典基线。 |
+| [**报告 01**：MNIST 三范式基准](docs/reports/01_mnist_three_regimes_report.md) | Track A 三范式对照、有限 shots 衰减与全量 MNIST / 去量子化综合 | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`audit_metrics.json`](docs/audit_metrics.json) · [`full_metrics.json`](docs/full_metrics.json) | 经典图像上范式 II 无量子优势，200 shots 暴跌 `−36.70 pt`；范式 III 零封装能收敛但不超越等参经典基线。 |
 | [**报告 02**：Cluster-Ising QCNN](docs/reports/02_cluster_ising_qcnn_report.md) | Track B 原生 1D Cluster-Ising $n=8$ PBC 拓扑相分类 | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`qcnn_spt_phases.png`](docs/figures/qcnn_spt_phases.png) | Cong-et-al. QCNN（36q/0c/1 QWC）达 **`0.9967`**（200 shots `0.9633`），Holm 显著超越单比特局域期望（`p_holm ≤ 0.0068`）。 |
 | [**报告 03**：硬件拓扑与去极化噪声](docs/reports/03_hardware_topology_noise_report.md) | 4 拓扑 SABRE SWAP 路由 × 5 线路 + `default.mixed` 去极化仿真 | [`hardware_topology_metrics.json`](docs/hardware_topology_metrics.json) · [`topology_noise_degradation.png`](docs/figures/topology_noise_degradation.png) | `heavy_hex` / `linear_chain` 令全连接 IQP（15 边/层）/QFT 门数膨胀 `2.9×–3.6×`；IQP 核方差塌缩至 **`3.4%`**（`−11.40 pt`, `p_holm=0.0342`），QCNN 决策边界保持 `≥0.9950`（含轻微近边界翻转）。 |
 
@@ -78,7 +78,7 @@
 
 ## 历史归档与复现
 
-- **Rounds 1–8 历史归档**：全量 MNIST（60k/10k, [`docs/full_metrics.json`](docs/full_metrics.json)）165d 振幅 VQC 达 `0.9421 ± 0.0008`（vs 经典 `pca165` `0.9554` / 冻结随机酉 `0.9440`）；Round-8 审计（[`docs/audit_metrics.json`](docs/audit_metrics.json)）证伪 `qkernel_amp == plain_poly2_c0`（`0.9210`）且 `PatchLinearClassifier`（`0.8910`）持平 `PatchVQC`（`0.8800`）；全过程见 [`docs/REVIEW.md`](docs/REVIEW.md)。
+- **全量 MNIST 与独立去量子化归档**：全量 MNIST（60k/10k, [`docs/full_metrics.json`](docs/full_metrics.json)）165d 振幅 VQC 达 `0.9421 ± 0.0008`（vs 经典 `pca165` `0.9554` / 冻结随机酉 `0.9440`）；独立去量子化与消融核查（[`docs/audit_metrics.json`](docs/audit_metrics.json)）验证 `qkernel_amp == plain_poly2_c0`（`0.9210`）且 `PatchLinearClassifier`（`0.8910`）持平 `PatchVQC`（`0.8800`）；完整审查日志见 [`docs/REVIEW.md`](docs/REVIEW.md)。
 
 ```bash
 python3 -m venv .venv
@@ -100,5 +100,5 @@ python3 -m venv .venv
 ### 目录概览与相关仓库
 
 - `qml_lab/`：`quantum.py`（含共享 `iqp_entanglement_pairs` 工厂）、`models.py`、`quantum_phases.py`（1D Cluster-Ising + QCNN + 统一 `train_qcnn_spt()`）、`hardware_topology.py`（4 拓扑 + 双向 SABRE 路由 + `default.mixed` 噪声仿真）、`stats.py`（配对 CI、精确符号翻转置换与 Holm-Bonferroni 单一源）、`data.py`、`train.py`、`utils.py`、`viz.py`。
-- `docs/reports/`（3 篇正式中文 IMRaD 实验报告）、`docs/figures/`（共 23 张 PNG：4 张正式报告 300-dpi 英文标注论文配图 + 19 张历史轮次归档图）、`docs/*_metrics.json`、`tests/`（`smoke_test.py`、`test_math_invariants.py`）。
+- `docs/reports/`（3 篇正式中文 IMRaD 实验报告）、`docs/figures/`（共 23 张 PNG：4 张正式报告 300-dpi 英文标注论文配图 + 19 张归档诊断图）、`docs/*_metrics.json`、`tests/`（`smoke_test.py`、`test_math_invariants.py`）。
 - 姊妹仓库：[quantum-llm](https://github.com/quantum-machine-learning-code/quantum-llm) · 组织主页：[quantum-machine-learning-code](https://github.com/quantum-machine-learning-code) · [MIT License](LICENSE)。

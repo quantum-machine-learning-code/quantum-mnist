@@ -27,7 +27,15 @@ from qml_lab.hardware_topology import (
 from qml_lab.models import DataReuploadingFidelityClassifier
 from qml_lab.quantum import iqp_entanglement_pairs, iqp_feature_states
 from qml_lab.quantum_phases import generate_cluster_ising_dataset, train_qcnn_spt
-from qml_lab.stats import apply_holm_bonferroni, exact_sign_flip_test, paired_test_pt
+from qml_lab.stats import (
+    exact_sign_flip_test,
+    holm_bonferroni,
+    holm_reject,
+    mean_std,
+    paired_ci,
+    paired_test_pt,
+    summary_stats,
+)
 from qml_lab.utils import set_seed
 
 
@@ -164,9 +172,21 @@ def test_exact_sign_flip_floor_n5_never_zero() -> None:
     assert res["p_value"] > 0.0
 
     tests = {"deg": res, "tie": paired_test_pt(a, a)}
-    apply_holm_bonferroni(tests)
+    out = holm_bonferroni(tests, digits=6)
+    assert out is tests
     assert tests["deg"]["p_holm"] >= 0.0625
     assert tests["tie"]["p_value"] == 1.0
+
+    # Verify cross-repo aligned paired_ci, summary_stats, mean_std, and holm_reject APIs
+    raw = paired_ci(a, b)
+    assert raw["n"] == 5 and abs(raw["mean_diff"] - 0.5) < 1e-12
+    assert raw["degenerate_zero_variance"] is True
+    assert abs(raw["p_value"] - 0.0625) < 1e-12
+    st = summary_stats(a, digits=6, include_minmax=False)
+    assert st["mean"] == 1.0 and st["n"] == 5 and "min" not in st
+    ms = mean_std(a)
+    assert ms["mean"] == 1.0 and ms["std"] == 0.0
+    assert holm_reject({"a": 0.01, "b": 0.2}) == {"a": True, "b": False}
 
 
 def test_zero_host_paths_in_tracked_files() -> None:

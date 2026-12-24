@@ -16,9 +16,9 @@ English | [简体中文](README.md)
 
 | Report | Scope & Experimental Coverage | Archived JSON & Figures | Verified Headline Finding |
 | --- | --- | --- | --- |
-| [**Report 01**: MNIST Three-Regime Benchmark](docs/reports/01_mnist_three_regimes_report.md) | Track A three-regime benchmark, finite-shot collapse, Rounds 7–8 audit synthesis | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`audit_metrics.json`](docs/audit_metrics.json) · [`full_metrics.json`](docs/full_metrics.json) | No Regime II advantage on MNIST (`vqc_amp` drops `−36.70 pt` at 200 shots); zero-wrapper Regime III models converge but tie matched classical surrogates. |
-| [**Report 02**: Cluster-Ising SPT QCNN](docs/reports/02_cluster_ising_qcnn_report.md) | Track B native 1D Cluster-Ising $n=8$ PBC SPT phase classification | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`qcnn_spt_phases.png`](docs/figures/qcnn_spt_phases.png) | Cong-et-al. QCNN (`36q/0c/1 QWC`) reaches **`0.9967`** (`0.9633` at 200 shots), Holm-significantly beating 1-body observables (`p_holm ≤ 0.0068`). |
-| [**Report 03**: Hardware Topology & Noise](docs/reports/03_hardware_topology_noise_report.md) | 4-topology SABRE SWAP routing × 5 circuits + `default.mixed` depolarizing noise | [`hardware_topology_metrics.json`](docs/hardware_topology_metrics.json) · [`topology_noise_degradation.png`](docs/figures/topology_noise_degradation.png) | `heavy_hex` / `linear_chain` inflate all-to-all IQP (15 edges/rep)/QFT 2Q gates `2.9×–3.6×`; IQP spread collapses to **`3.45%`** (`−11.40 pt`, `p_holm=0.0342`), while QCNN holds `≥0.9950` (with minor near-boundary flips). |
+| [**Report 01** `(zh-CN)`: MNIST Three-Regime Benchmark](docs/reports/01_mnist_three_regimes_report.md) | Track A three-regime benchmark, finite-shot collapse, full-MNIST & dequantization synthesis | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`audit_metrics.json`](docs/audit_metrics.json) · [`full_metrics.json`](docs/full_metrics.json) | No Regime II advantage on MNIST (`vqc_amp` drops `−36.70 pt` at 200 shots); zero-wrapper Regime III models converge but tie matched classical surrogates. |
+| [**Report 02** `(zh-CN)`: Cluster-Ising SPT QCNN](docs/reports/02_cluster_ising_qcnn_report.md) | Track B native 1D Cluster-Ising $n=8$ PBC SPT phase classification | [`three_regimes_metrics.json`](docs/three_regimes_metrics.json) · [`qcnn_spt_phases.png`](docs/figures/qcnn_spt_phases.png) | Cong-et-al. QCNN (`36q/0c/1 QWC`) reaches **`0.9967`** (`0.9633` at 200 shots), Holm-significantly beating 1-body observables (`p_holm ≤ 0.0068`). |
+| [**Report 03** `(zh-CN)`: Hardware Topology & Noise](docs/reports/03_hardware_topology_noise_report.md) | 4-topology SABRE SWAP routing × 5 circuits + `default.mixed` depolarizing noise | [`hardware_topology_metrics.json`](docs/hardware_topology_metrics.json) · [`topology_noise_degradation.png`](docs/figures/topology_noise_degradation.png) | `heavy_hex` / `linear_chain` inflate all-to-all IQP (15 edges/rep)/QFT 2Q gates `2.9×–3.6×`; IQP spread collapses to **`3.45%`** (`−11.40 pt`, `p_holm=0.0342`), while QCNN holds `≥0.9950` (with minor near-boundary flips). |
 
 ---
 
@@ -78,7 +78,7 @@ Bidirectional SABRE-style SWAP routing (1 SWAP = 3 physical CNOTs, max noiseless
 
 ## Historical Archive & Reproduction
 
-- **Rounds 1–8 Archives**: Full MNIST (60k/10k, [`docs/full_metrics.json`](docs/full_metrics.json)) 165d amplitude VQC hit `0.9421 ± 0.0008` (vs. classical `pca165` `0.9554` / frozen random unitary `0.9440`); Round-8 audit ([`docs/audit_metrics.json`](docs/audit_metrics.json)) verified `qkernel_amp == plain_poly2_c0` (`0.9210`) and `PatchLinearClassifier` (`0.8910`) tying `PatchVQC` (`0.8800`); full log in [`docs/REVIEW.md`](docs/REVIEW.md).
+- **Full-MNIST & Controlled Dequantization Archives**: Full MNIST (60k/10k, [`docs/full_metrics.json`](docs/full_metrics.json)) 165d amplitude VQC hit `0.9421 ± 0.0008` (vs. classical `pca165` `0.9554` / frozen random unitary `0.9440`); controlled dequantization and ablation checks ([`docs/audit_metrics.json`](docs/audit_metrics.json)) verified `qkernel_amp == plain_poly2_c0` (`0.9210`) and `PatchLinearClassifier` (`0.8910`) tying `PatchVQC` (`0.8800`); full archival log in [`docs/REVIEW.md`](docs/REVIEW.md).
 
 ```bash
 python3 -m venv .venv
@@ -100,5 +100,5 @@ python3 -m venv .venv
 ### Repository Layout & Related Links
 
 - `qml_lab/`: `quantum.py` (incl. shared `iqp_entanglement_pairs` factory), `models.py`, `quantum_phases.py` (1D Cluster-Ising + QCNN + canonical `train_qcnn_spt()`), `hardware_topology.py` (4 topologies + bidirectional SABRE router + `default.mixed` noise), `stats.py` (shared paired CI, exact sign-flip permutation & Holm-Bonferroni), `data.py`, `train.py`, `utils.py`, `viz.py`.
-- `docs/reports/` (3 standalone Chinese IMRaD experimental reports), `docs/figures/` (23 PNGs total: 4 publication 300-dpi report figures + 19 legacy round archives), `docs/*_metrics.json`, `tests/` (`smoke_test.py`, `test_math_invariants.py`).
+- `docs/reports/` (3 standalone Chinese IMRaD experimental reports), `docs/figures/` (23 PNGs total: 4 publication 300-dpi report figures + 19 archived diagnostic figures), `docs/*_metrics.json`, `tests/` (`smoke_test.py`, `test_math_invariants.py`).
 - Sister benchmark: [quantum-llm](https://github.com/quantum-machine-learning-code/quantum-llm) · Organization: [quantum-machine-learning-code](https://github.com/quantum-machine-learning-code) · [MIT License](LICENSE).

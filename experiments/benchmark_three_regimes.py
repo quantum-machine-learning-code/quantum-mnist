@@ -82,7 +82,7 @@ from qml_lab.quantum_phases import (  # noqa: E402
     train_qcnn_spt,
 )
 from qml_lab.stats import (  # noqa: E402
-    apply_holm_bonferroni as _apply_holm_bonferroni,
+    holm_bonferroni as _holm_bonferroni,
     paired_test_pt as _paired_test,
     summary_stats as _stats,
 )
@@ -800,7 +800,7 @@ def main() -> int:
     va = lambda k: summary_a[k]["test_acc"]["values"]  # noqa: E731
     vb = lambda k: summary_b[k]["test_acc"]["values"]  # noqa: E731
 
-    paired_a = _apply_holm_bonferroni({
+    paired_a = _holm_bonferroni({
         "A1_vqc_amp_minus_random_quad": _paired_test(va("vqc_amp_matched"), va("classical_random_quad")),
         "A1_vqc_amp_shots200_minus_analytic": _paired_test(
             summary_a["vqc_amp_matched"]["test_acc_shots_200"]["values"], va("vqc_amp_matched")
@@ -813,9 +813,9 @@ def main() -> int:
         "A4_reupload_fidelity_minus_trig_net": _paired_test(va("qnative_reupload_fidelity"), va("classical_trig_net")),
         "A5_iqp_kernel_minus_rbf_pca6": _paired_test(va("qnative_iqp_kernel"), va("classical_rbf_pca6")),
         "A5_iqp_kernel_minus_poly2_pca6": _paired_test(va("qnative_iqp_kernel"), va("classical_poly2_pca6")),
-    })
+    }, digits=6)
 
-    paired_b = _apply_holm_bonferroni({
+    paired_b = _holm_bonferroni({
         "B1_qcnn_minus_1body_logreg": _paired_test(vb("qcnn_spt"), vb("classical_1body_logreg")),
         "B2_qcnn_minus_1body_mlp": _paired_test(vb("qcnn_spt"), vb("classical_1body_mlp")),
         "B3_qcnn_minus_2body_mlp": _paired_test(vb("qcnn_spt"), vb("classical_2body_mlp")),
@@ -823,7 +823,7 @@ def main() -> int:
         "B5_qcnn_shots200_minus_analytic": _paired_test(
             summary_b["qcnn_spt"]["test_acc_shots_200"]["values"], vb("qcnn_spt")
         ),
-    })
+    }, digits=6)
 
     payload = {
         "purpose": "严格受控三范式基准：Track A（MNIST 经典数据）+ Track B（1D Cluster-Ising 原生量子态 SPT 相分类）",

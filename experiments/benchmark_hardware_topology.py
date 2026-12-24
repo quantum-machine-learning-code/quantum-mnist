@@ -63,10 +63,9 @@ from qml_lab.quantum_phases import (  # noqa: E402
     train_qcnn_spt,
 )
 from qml_lab.stats import (  # noqa: E402
-    apply_holm_bonferroni as _apply_holm_bonferroni,
+    holm_bonferroni as _holm_bonferroni,
     paired_test_pt as _paired_test,
     summary_stats as _stats,
-    summary_stats_prec as _stats_prec,
 )
 from qml_lab.utils import ensure_dir  # noqa: E402
 
@@ -659,7 +658,7 @@ def main() -> int:
             qcnn_summary["heavy_hex"]["readout_ablation"][ro_k5]["values"],
             qcnn_summary["heavy_hex"]["acc_by_p2q"][p_mid]["values"],
         )
-        _apply_holm_bonferroni(qcnn_tests)
+        _holm_bonferroni(qcnn_tests, digits=6)
     part_b_secs = round(time.perf_counter() - t_b, 2)
     print(f"[Part B] QCNN SPT default.mixed complete across {len(seeds)} seeds ({part_b_secs}s)")
 
@@ -742,8 +741,10 @@ def main() -> int:
             },
             "concentration_by_p2q": {
                 f"{p:.3f}": {
-                    ck: _stats_prec(
-                        [iqp_lookup[(s, topo, f"{p:.3f}")]["concentration"][ck] for s in seeds], digits=6
+                    ck: _stats(
+                        [iqp_lookup[(s, topo, f"{p:.3f}")]["concentration"][ck] for s in seeds],
+                        digits=6,
+                        include_minmax=False,
                     )
                     for ck in conc_keys
                 }
@@ -777,7 +778,7 @@ def main() -> int:
             iqp_summary["linear_chain"]["acc_by_p2q"][p_hi]["values"],
             iqp_summary["linear_chain"]["acc_by_p2q"]["0.000"]["values"],
         )
-        _apply_holm_bonferroni(iqp_tests)
+        _holm_bonferroni(iqp_tests, digits=6)
 
     iqp_per_seed_meta = [
         {

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quantum-mnist"
 version = "0.2.0"
-description = "Controlled methodological benchmarks of variational quantum circuits, multi-observable readouts, local patch encodings, and quantum kernels on MNIST."
+description = "Controlled three-regime QML benchmarks across MNIST, 1D Cluster-Ising SPT QCNN, entangling IQP kernels, and 4-topology SABRE SWAP routing with default.mixed depolarizing noise."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
